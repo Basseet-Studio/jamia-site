@@ -42,6 +42,10 @@ import { formatCurrency } from "@/lib/utils/currency";
 import { useMoneyOnHand } from "@/lib/hooks/useMoneyOnHand";
 import { useHouseholdFinancialSummary } from "@/lib/hooks/useHouseholdFinancialSummary";
 import { useHouseholdPayments } from "@/lib/hooks/useHouseholdPayments";
+import {
+  ALL_FAMILIES,
+  filterHouseholdHistoryPayments,
+} from "@/lib/services/householdHistory";
 import { FullReportButton } from "@/components/excel/FullReportButton";
 import { PerScreenExportButton } from "@/components/excel/PerScreenExportButton";
 import { usePermissions } from "@/lib/hooks/usePermissions";
@@ -52,8 +56,6 @@ const STATUS_OPTIONS: FamilyMonthlyStatus[] = [
   "Met",
   "Over",
 ];
-
-const ALL_FAMILIES = "__all__";
 
 export default function HouseholdDetailPage({
   params,
@@ -126,11 +128,10 @@ export default function HouseholdDetailPage({
 
   const historyPayments = useMemo(
     () =>
-      householdPayments.filter((p) => {
-        if (historyFamilyId !== ALL_FAMILIES && p.familyId !== historyFamilyId)
-          return false;
-        if (!historyAllTime && p.month !== month) return false;
-        return true;
+      filterHouseholdHistoryPayments(householdPayments, {
+        familyId: historyFamilyId,
+        allTime: historyAllTime,
+        month,
       }),
     [householdPayments, historyFamilyId, historyAllTime, month],
   );
