@@ -1,4 +1,5 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import {
   collection,
@@ -8,11 +9,10 @@ import {
   type FirestoreError,
 } from "firebase/firestore";
 import { getDb } from "@/lib/firebase/client";
-import { subscribeFamilies } from "@/lib/services/families";
-import { subscribePayments } from "@/lib/services/payments";
+import { subscribeHouseholdPayments } from "@/lib/services/householdPaymentsStore";
 import { deriveHouseholdFinancialSummary } from "@/lib/services/derived";
 import { parseAttachmentFields } from "@/lib/services/attachments";
-import type { Expense, Family, Payment } from "@/lib/types";
+import type { Expense, Payment } from "@/lib/types";
 
 function toExpense(id: string, data: Record<string, unknown>): Expense {
   return {
@@ -42,26 +42,17 @@ export function useHouseholdFinancialSummary(householdId: string): {
   totalExpenses: number;
   net: number;
 } {
-  const [families, setFamilies] = useState<Family[]>([]);
-  const [paymentsByFamily, setPaymentsByFamily] = useState<
-    Record<string, Payment[]>
-  >({});
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
 
-  useEffect(() => subscribeFamilies(householdId, setFamilies), [householdId]);
-
-  useEffect(() => {
-    setPaymentsByFamily({});
-    const unsubs = families.map((family) =>
-      subscribePayments(householdId, family.id, (payments) => {
-        setPaymentsByFamily((current) => ({
-          ...current,
-          [family.id]: payments,
-        }));
-      }),
-    );
-    return () => unsubs.forEach((off) => off());
-  }, [families, householdId]);
+  // Shared listeners — previously this hook opened its own families listener
+  // plus a full payments listener per family, and re-opened ALL of them on
+  // every families snapshot (the families array is new on every snapshot).
+  useEffect(
+    () =>
+      subscribeHouseholdPayments(householdId, (s) => setPayments(s.payments)),
+    [householdId],
+  );
 
   useEffect(() => {
     const ref = query(
@@ -89,8 +80,5 @@ export function useHouseholdFinancialSummary(householdId: string): {
     );
   }, [householdId]);
 
-  return deriveHouseholdFinancialSummary(
-    Object.values(paymentsByFamily).flat(),
-    expenses,
-  );
+  return deriveHouseholdFinancialSummary(payments, expenses);
 }

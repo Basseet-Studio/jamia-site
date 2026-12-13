@@ -20,6 +20,7 @@ import type {
   Payment,
 } from "@/lib/types";
 import { stepMonthKey, toMonthKey } from "@/lib/utils/dates";
+import { subscribeHouseholdPayments } from "@/lib/services/householdPaymentsStore";
 
 export type {
   AllTimeExpenseSummary,
@@ -79,138 +80,62 @@ export function deriveFamilySummary(
   };
 }
 
+function statusesFor(
+  families: Family[],
+  paymentsByFamily: ReadonlyMap<string, Payment[]>,
+  month: string,
+): FamilyMonthlySummary[] {
+  return families
+    .filter((f) => f.active)
+    .map((f) => {
+      const total = sumPaidForFamilyInMonth(
+        paymentsByFamily.get(f.id) ?? [],
+        month,
+      );
+      return {
+        familyId: f.id,
+        month,
+        totalPaid: total,
+        target: f.contributionTarget,
+        status: deriveStatus(total, f.contributionTarget),
+      };
+    });
+}
+
 /**
- * Per-family status for a household in a given month.
- * Subscribes to families + payments under each family. Returns one summary per
- * active family (inactive families are excluded from the result).
+ * Per-family status for a household in a given month. One summary per active
+ * family. Uses the shared household payments store — changing the month no
+ * longer re-reads any payments (it is just a re-computation).
  */
 export function subscribeFamilyMonthlyStatuses(
   householdId: string,
   month: string,
   callback: (summaries: FamilyMonthlySummary[]) => void,
 ): Unsubscribe {
-  const db = getDb();
-  let families: Family[] = [];
-  const paymentsByFamily = new Map<string, Payment[]>();
-  let perFamilyUnsubs: Unsubscribe[] = [];
-
-  const emit = () => {
-    const out: FamilyMonthlySummary[] = families
-      .filter((f) => f.active)
-      .map((f) => {
-        const total = sumPaidForFamilyInMonth(
-          paymentsByFamily.get(f.id) ?? [],
-          month,
-        );
-        return {
-          familyId: f.id,
-          month,
-          totalPaid: total,
-          target: f.contributionTarget,
-          status: deriveStatus(total, f.contributionTarget),
-        };
-      });
-    callback(out);
-  };
-
-  const rewirePayments = (newFamilies: Family[]) => {
-    perFamilyUnsubs.forEach((u) => u());
-    perFamilyUnsubs = [];
-    newFamilies.forEach((f) => {
-      perFamilyUnsubs.push(
-        onSnapshot(
-          collection(
-            db,
-            "households",
-            householdId,
-            "families",
-            f.id,
-            "payments",
-          ),
-          (snap) => {
-            paymentsByFamily.set(
-              f.id,
-              snap.docs.map((d) => ({
-                id: d.id,
-                householdId,
-                familyId: f.id,
-                amount:
-                  typeof d.data().amount === "number"
-                    ? (d.data().amount as number)
-                    : 0,
-                date: d.data().date as Payment["date"],
-                month: String(d.data().month ?? ""),
-                note: (d.data().note as Payment["note"]) ?? null,
-                recordedAt: d.data().recordedAt as Payment["recordedAt"],
-                recordedBy: String(d.data().recordedBy ?? ""),
-                coverageGroupId:
-                  typeof d.data().coverageGroupId === "string"
-                    ? (d.data().coverageGroupId as string)
-                    : null,
-              })),
-            );
-            emit();
-          },
-        ),
-      );
-    });
-  };
-
-  const u1 = onSnapshot(
-    collection(db, "households", householdId, "families"),
-    (snap) => {
-      families = snap.docs.map((d) => ({
-        id: d.id,
-        householdId,
-        name: String(d.data().name ?? ""),
-        contributionTarget:
-          typeof d.data().contributionTarget === "number"
-            ? (d.data().contributionTarget as number)
-            : 0,
-        createdAt: d.data().createdAt as Family["createdAt"],
-        createdBy: String(d.data().createdBy ?? ""),
-        active: d.data().active !== false,
-        deletedAt: (d.data().deletedAt as Family["deletedAt"]) ?? null,
-        deletedBy: (d.data().deletedBy as Family["deletedBy"]) ?? null,
-        memberCount:
-          typeof d.data().memberCount === "number"
-            ? (d.data().memberCount as number)
-            : 0,
-        memberNames: Array.isArray(d.data().memberNames)
-          ? (d.data().memberNames as string[])
-          : [],
-        updatedAt: (d.data().updatedAt as Family["updatedAt"]) ?? null,
-        updatedBy: (d.data().updatedBy as Family["updatedBy"]) ?? null,
-      }));
-      rewirePayments(families);
-      emit();
-    },
-  );
-
-  return () => {
-    u1();
-    perFamilyUnsubs.forEach((u) => u());
-  };
+  return subscribeHouseholdPayments(householdId, (s) => {
+    callback(statusesFor(s.families, s.paymentsByFamily, month));
+  });
 }
 
 /**
- * Monthly summary for one household.
- * Reads family statuses and adds the household total collected (sum of
- * payments.amount where month==M across all families, active AND inactive).
+ * Monthly summary for one household. totalCollected = sum of payments for
+ * the month across all families (active AND inactive). Shares the same
+ * listeners as the household page (previously opened 2 extra families
+ * listeners + a full + a month-filtered payments listener per family).
  */
 export function subscribeHouseholdMonthlySummary(
   householdId: string,
   month: string,
   callback: (s: HouseholdMonthlySummary) => void,
 ): Unsubscribe {
-  const db = getDb();
-  let lastFamilies: Family[] = [];
-  let lastStatuses: FamilyMonthlySummary[] = [];
-  let lastPayments: Payment[] = [];
-
-  const emit = () => {
-    const activeFamilies = lastFamilies.filter((f) => f.active);
-    const statusById = new Map(lastStatuses.map((s) => [s.familyId, s]));
+  return subscribeHouseholdPayments(householdId, (s) => {
+    const activeFamilies = s.families.filter((f) => f.active);
+    const statusById = new Map(
+      statusesFor(s.families, s.paymentsByFamily, month).map((x) => [
+        x.familyId,
+        x,
+      ]),
+    );
     const familiesPaidFull = activeFamilies.filter(
       (f) =>
         statusById.get(f.id)?.status === "Met" ||
@@ -220,13 +145,14 @@ export function subscribeHouseholdMonthlySummary(
       (f) => statusById.get(f.id)?.status === "Partial",
     ).length;
     const familiesUnpaid = activeFamilies.filter(
-      (f) => statusById.get(f.id)?.status === "Unpaid" || !statusById.has(f.id),
+      (f) =>
+        statusById.get(f.id)?.status === "Unpaid" || !statusById.has(f.id),
     ).length;
-    const totalCollected = lastPayments
+    const totalCollected = s.payments
       .filter((p) => p.month === month)
-      .reduce((s, p) => s + (p.amount ?? 0), 0);
+      .reduce((sum, p) => sum + (p.amount ?? 0), 0);
     const totalTarget = activeFamilies.reduce(
-      (s, f) => s + f.contributionTarget,
+      (sum, f) => sum + f.contributionTarget,
       0,
     );
     const collectionRate =
@@ -242,99 +168,7 @@ export function subscribeHouseholdMonthlySummary(
       totalTarget,
       collectionRate,
     });
-  };
-
-  // Per-family payment listeners scoped to this household (avoids collection-group
-  // rules that deny app-wide `payments` queries).
-  let perFamilyPaymentUnsubs: Unsubscribe[] = [];
-
-  const rewirePayments = (families: Family[]) => {
-    perFamilyPaymentUnsubs.forEach((u) => u());
-    perFamilyPaymentUnsubs = [];
-    lastPayments = [];
-    families.forEach((f) => {
-      perFamilyPaymentUnsubs.push(
-        onSnapshot(
-          query(
-            collection(
-              db,
-              "households",
-              householdId,
-              "families",
-              f.id,
-              "payments",
-            ),
-            where("month", "==", month),
-          ),
-          (snap) => {
-            const others = lastPayments.filter((p) => p.familyId !== f.id);
-            const familyPayments = snap.docs.map((d) => ({
-              id: d.id,
-              householdId,
-              familyId: f.id,
-              amount:
-                typeof d.data().amount === "number"
-                  ? (d.data().amount as number)
-                  : 0,
-              date: d.data().date as Payment["date"],
-              month: String(d.data().month ?? ""),
-              note: (d.data().note as Payment["note"]) ?? null,
-              recordedAt: d.data().recordedAt as Payment["recordedAt"],
-              recordedBy: String(d.data().recordedBy ?? ""),
-              coverageGroupId:
-                typeof d.data().coverageGroupId === "string"
-                  ? (d.data().coverageGroupId as string)
-                  : null,
-            }));
-            lastPayments = [...others, ...familyPayments];
-            emit();
-          },
-        ),
-      );
-    });
-  };
-
-  const u1 = onSnapshot(
-    collection(db, "households", householdId, "families"),
-    (snap) => {
-      lastFamilies = snap.docs.map((d) => ({
-        id: d.id,
-        householdId,
-        name: String(d.data().name ?? ""),
-        contributionTarget:
-          typeof d.data().contributionTarget === "number"
-            ? (d.data().contributionTarget as number)
-            : 0,
-        createdAt: d.data().createdAt as Family["createdAt"],
-        createdBy: String(d.data().createdBy ?? ""),
-        active: d.data().active !== false,
-        deletedAt: (d.data().deletedAt as Family["deletedAt"]) ?? null,
-        deletedBy: (d.data().deletedBy as Family["deletedBy"]) ?? null,
-        memberCount:
-          typeof d.data().memberCount === "number"
-            ? (d.data().memberCount as number)
-            : 0,
-        memberNames: Array.isArray(d.data().memberNames)
-          ? (d.data().memberNames as string[])
-          : [],
-        updatedAt: (d.data().updatedAt as Family["updatedAt"]) ?? null,
-        updatedBy: (d.data().updatedBy as Family["updatedBy"]) ?? null,
-      }));
-      rewirePayments(lastFamilies);
-      emit();
-    },
-  );
-
-  const u2 = subscribeFamilyMonthlyStatuses(householdId, month, (summaries) => {
-    lastStatuses = summaries;
-    emit();
   });
-
-  return () => {
-    u1();
-    u2();
-    perFamilyPaymentUnsubs.forEach((u) => u());
-  };
 }
 
 /** Live monthly expense summary. */
