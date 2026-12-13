@@ -18,9 +18,11 @@ const ML_FONT_URL = "/fonts/NotoSansMalayalam-Regular.ttf";
 const AR_FONT_URL = "/fonts/NotoNaskhArabic-Regular.ttf";
 const ML_FAMILY = "Noto Sans Malayalam";
 const AR_FAMILY = "Noto Naskh Arabic";
+
 /** A5 landscape content width: 210 mm page minus 8 mm margins on each side. */
 const RECEIPT_CONTENT_WIDTH_MM = 210 - 16;
 const PX_PER_MM = 96 / 25.4;
+const IFRAME_LOAD_TIMEOUT_MS = 15_000;
 
 let fontReady: Promise<void> | null = null;
 
@@ -164,47 +166,106 @@ export async function rasterizeOrgName(
   };
 }
 
-export async function printReceiptPdf(ctx: ReceiptContext): Promise<void> {
-  logReceiptPdf("print_start", "info", {
-    context: summarizeReceiptContext(ctx),
-    format: "a5-landscape",
-  });
-  try {
-    const settings = await getSettings().catch(() => null);
-    const titles = resolveReceiptTitles(
-      settings
-        ? { titleAr: settings.receiptTitleAr, titleMl: settings.receiptTitleMl }
-        : undefined,
-    );
-    const address = resolveReceiptAddress(settings?.receiptAddress);
-    const kindLabel = receiptKindLabel(ctx.kind);
-    const orgNameImage = await rasterizeOrgName(
-      titles.titleAr,
-      titles.titleMl,
-      address,
-      kindLabel,
-    );
-    const { doc } = buildReceiptPdfDoc(ctx, orgNameImage, { ...titles, address });
-    logReceiptPdf("build_ok", "ok", { format: "a5-landscape" });
-    const url = doc.output("bloburl").toString();
+/**
+ * Browsers where printing a PDF from a hidden iframe is unreliable
+ * (iOS / Android / desktop Safari / Firefox). For these we open the PDF in a
+ * new tab and the user prints from the built-in viewer.
+ */
+export function prefersNewTabPrint(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && (navigator.maxTouchPoints ?? 0) > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isSafari = /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(ua);
+  const isFirefox = /firefox|fxios/i.test(ua);
+  return isIOS || isAndroid || isSafari || isFirefox;
+}
+
+async function buildReceipt(ctx: ReceiptContext) {
+  const settings = await getSettings().catch(() => null);
+  const titles = resolveReceiptTitles(
+    settings
+      ? { titleAr: settings.receiptTitleAr, titleMl: settings.receiptTitleMl }
+      : undefined,
+  );
+  const address = resolveReceiptAddress(settings?.receiptAddress);
+  const kindLabel = receiptKindLabel(ctx.kind);
+  const orgNameImage = await rasterizeOrgName(
+    titles.titleAr,
+    titles.titleMl,
+    address,
+    kindLabel,
+  );
+  return buildReceiptPdfDoc(ctx, orgNameImage, { ...titles, address });
+}
+
+function printViaIframe(url: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
     const iframe = document.createElement("iframe");
     iframe.style.cssText =
       "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    let done = false;
+    const cleanup = () => {
+      try {
+        iframe.remove();
+      } catch {
+        // ignore
+      }
+      URL.revokeObjectURL(url);
+    };
+    const timer = window.setTimeout(() => {
+      if (done) return;
+      done = true;
+      cleanup();
+      reject(new Error("Print preview did not load"));
+    }, IFRAME_LOAD_TIMEOUT_MS);
+    iframe.onload = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      try {
+        const win = iframe.contentWindow;
+        if (!win) throw new Error("Print frame unavailable");
+        win.focus();
+        win.print();
+        try {
+          win.addEventListener("afterprint", cleanup, { once: true });
+        } catch {
+          // PDF viewer may not expose events — timed cleanup below.
+        }
+        window.setTimeout(cleanup, 60_000);
+        resolve();
+      } catch (e) {
+        cleanup();
+        reject(e);
+      }
+    };
     iframe.src = url;
     document.body.appendChild(iframe);
-    iframe.onload = () => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      logReceiptPdf("print_dialog", "ok", { format: "a5-landscape" });
-      const cleanup = () => {
-        iframe.remove();
-        URL.revokeObjectURL(url);
-      };
-      iframe.contentWindow?.addEventListener("afterprint", cleanup, {
-        once: true,
-      });
-      setTimeout(cleanup, 60_000);
-    };
+  });
+}
+
+/**
+ * Print a receipt.
+ * - targetWindow given (pre-opened in the click handler): load the PDF there.
+ * - otherwise: hidden iframe + print(); if that fails, download the PDF instead.
+ * Throws only if the PDF itself could not be built.
+ */
+export async function printReceiptPdf(
+  ctx: ReceiptContext,
+  opts: { targetWindow?: Window | null } = {},
+): Promise<void> {
+  logReceiptPdf("print_start", "info", {
+    context: summarizeReceiptContext(ctx),
+    format: "a5-landscape",
+    mode: opts.targetWindow ? "new-tab" : "iframe",
+  });
+  let built: Awaited<ReturnType<typeof buildReceipt>>;
+  try {
+    built = await buildReceipt(ctx);
+    logReceiptPdf("build_ok", "ok", { format: "a5-landscape" });
   } catch (e) {
     const err = e as Error;
     logReceiptPdf("error", "err", {
@@ -213,5 +274,43 @@ export async function printReceiptPdf(ctx: ReceiptContext): Promise<void> {
       context: summarizeReceiptContext(ctx),
       format: "a5-landscape",
     });
+    throw new Error(`Could not build receipt: ${err.message}`);
+  }
+  const { doc, fileName } = built;
+  const blob = doc.output("blob") as Blob;
+  const url = URL.createObjectURL(blob);
+
+  if (opts.targetWindow && !opts.targetWindow.closed) {
+    opts.targetWindow.location.href = url;
+    window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
+    logReceiptPdf("print_dialog", "ok", { mode: "new-tab" });
+    return;
+  }
+
+  try {
+    await printViaIframe(url);
+    logReceiptPdf("print_dialog", "ok", { mode: "iframe" });
+  } catch (e) {
+    logReceiptPdf("print_fallback_download", "err", {
+      message: (e as Error)?.message,
+    });
+    doc.save(fileName);
+  }
+}
+
+/** Build the receipt and save it as a PDF file. */
+export async function downloadReceiptPdf(ctx: ReceiptContext): Promise<void> {
+  try {
+    const { doc, fileName } = await buildReceipt(ctx);
+    doc.save(fileName);
+    logReceiptPdf("download_ok", "ok", { fileName });
+  } catch (e) {
+    const err = e as Error;
+    logReceiptPdf("error", "err", {
+      message: err.message,
+      stack: err.stack,
+      context: summarizeReceiptContext(ctx),
+    });
+    throw new Error(`Could not build receipt: ${err.message}`);
   }
 }

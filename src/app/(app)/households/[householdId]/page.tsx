@@ -1,4 +1,5 @@
 "use client";
+
 import { use, useEffect, useMemo, useState } from "react";
 import { subscribeFamilies } from "@/lib/services/families";
 import { subscribeFamilyMonthlyStatuses } from "@/lib/services/derived";
@@ -9,6 +10,7 @@ import { AddExpenseDialog } from "@/components/expenses/AddExpenseDialog";
 import { ExpenseTable } from "@/components/expenses/ExpenseTable";
 import { FamilyRow } from "@/components/households/FamilyRow";
 import { MonthNavigator } from "@/components/nav/MonthNavigator";
+import { PaymentHistoryTable } from "@/components/payments/PaymentHistoryTable";
 import { currentMonthKey, toMonthKey } from "@/lib/utils/dates";
 import { useT } from "@/lib/i18n";
 import {
@@ -19,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -38,6 +41,7 @@ import type {
 import { formatCurrency } from "@/lib/utils/currency";
 import { useMoneyOnHand } from "@/lib/hooks/useMoneyOnHand";
 import { useHouseholdFinancialSummary } from "@/lib/hooks/useHouseholdFinancialSummary";
+import { useHouseholdPayments } from "@/lib/hooks/useHouseholdPayments";
 import { FullReportButton } from "@/components/excel/FullReportButton";
 import { PerScreenExportButton } from "@/components/excel/PerScreenExportButton";
 import { usePermissions } from "@/lib/hooks/usePermissions";
@@ -48,6 +52,8 @@ const STATUS_OPTIONS: FamilyMonthlyStatus[] = [
   "Met",
   "Over",
 ];
+
+const ALL_FAMILIES = "__all__";
 
 export default function HouseholdDetailPage({
   params,
@@ -71,7 +77,12 @@ export default function HouseholdDetailPage({
   );
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  // Payment history section (all families of this member/household).
+  const [historyAllTime, setHistoryAllTime] = useState(true);
+  const [historyFamilyId, setHistoryFamilyId] = useState<string>(ALL_FAMILIES);
   const financialSummary = useHouseholdFinancialSummary(householdId);
+  const { payments: householdPayments, loading: paymentsLoading } =
+    useHouseholdPayments(householdId, families);
 
   useEffect(() => {
     const off = subscribeHousehold(householdId, (h) => {
@@ -104,6 +115,26 @@ export default function HouseholdDetailPage({
     statuses.forEach((s) => m.set(s.familyId, s));
     return m;
   }, [statuses]);
+
+  const familiesById = useMemo(() => {
+    const m: Record<string, Family> = {};
+    families.forEach((f) => {
+      m[f.id] = f;
+    });
+    return m;
+  }, [families]);
+
+  const historyPayments = useMemo(
+    () =>
+      householdPayments.filter((p) => {
+        if (historyFamilyId !== ALL_FAMILIES && p.familyId !== historyFamilyId)
+          return false;
+        if (!historyAllTime && p.month !== month) return false;
+        return true;
+      }),
+    [householdPayments, historyFamilyId, historyAllTime, month],
+  );
+  const historyTotal = historyPayments.reduce((s, p) => s + (p.amount ?? 0), 0);
 
   const visibleFamilies = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -138,11 +169,23 @@ export default function HouseholdDetailPage({
     searchQuery,
   ]);
 
+  const sortedFamiliesForPicker = useMemo(
+    () =>
+      [...families].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, {
+          sensitivity: "base",
+          numeric: true,
+        }),
+      ),
+    [families],
+  );
+
   if (loading) {
     return (
       <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
     );
   }
+
   if (!household || !household.active) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -345,6 +388,72 @@ export default function HouseholdDetailPage({
               </TableBody>
               </Table>
             </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card data-testid="household-payment-history">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+          <CardTitle>
+            {/* TODO: localise this later */}
+            Varisankya history
+          </CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              value={historyFamilyId}
+              onValueChange={(v) => setHistoryFamilyId(v)}
+            >
+              <SelectTrigger size="sm" className="w-[180px]" aria-label="Family">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_FAMILIES}>
+                  {/* TODO: localise this later */}
+                  All families
+                </SelectItem>
+                {sortedFamiliesForPicker.map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.name}
+                    {f.active ? "" : ` ${t("families.removed")}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              size="sm"
+              variant={historyAllTime ? "default" : "outline"}
+              onClick={() => setHistoryAllTime(true)}
+            >
+              {t("payments.allTime")}
+            </Button>
+            <Button
+              size="sm"
+              variant={historyAllTime ? "outline" : "default"}
+              onClick={() => setHistoryAllTime(false)}
+            >
+              {month}
+            </Button>
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {/* TODO: localise this later */}
+              {`Total ${formatCurrency(historyTotal, cur)}`}
+            </span>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {paymentsLoading && householdPayments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("common.loading")}
+            </p>
+          ) : (
+            <PaymentHistoryTable
+              payments={historyPayments}
+              allPayments={householdPayments}
+              householdId={householdId}
+              householdName={household.name}
+              family={null}
+              familiesById={familiesById}
+              showFamily
+            />
           )}
         </CardContent>
       </Card>

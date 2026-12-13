@@ -9,3 +9,22 @@ For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
 at specs/005-desktop-offline-port/plan.md
 <!-- SPECKIT END -->
+
+<!-- JAMIA SITE LOCATION + FULL CONTEXT -->
+## Mac path (this machine)
+
+- **Web app root:** `/Volumes/abdelhag/baseet/jamia/jamia-site`
+- **Workspace / monorepo:** `/Volumes/abdelhag/baseet/jamia`
+- **Desktop sibling:** `/Volumes/abdelhag/baseet/jamia/jamia-native`
+- **Volume:** `/Volumes/abdelhag` (must be mounted)
+
+## Full project context for agents
+
+- In-repo snapshot: `PROJECT_CONTEXT.md`
+- Personal agent store copy:
+  `/Users/mohamedelobaid/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/u55014904/files/jamia-site-full-context.md`
+- Agents folder copy:
+  `/Users/mohamedelobaid/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/u55014904/files/grok-bot/agents/jamia-site/FULL_CONTEXT.md`
+
+Always `cd` into `/Volumes/abdelhag/baseet/jamia/jamia-site` before npm / firebase / playwright.
+<!-- END JAMIA SITE LOCATION + FULL CONTEXT -->

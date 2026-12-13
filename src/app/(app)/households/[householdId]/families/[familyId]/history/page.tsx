@@ -1,4 +1,5 @@
 "use client";
+
 import { use, useEffect, useMemo, useState } from "react";
 import {
   subscribePayments,
@@ -9,7 +10,7 @@ import { subscribeHousehold } from "@/lib/services/households";
 import { PaymentHistoryTable } from "@/components/payments/PaymentHistoryTable";
 import { MonthNavigator } from "@/components/nav/MonthNavigator";
 import { RecordPaymentDialog } from "@/components/payments/RecordPaymentDialog";
-import { currentMonthKey, toMonthKey } from "@/lib/utils/dates";
+import { currentMonthKey } from "@/lib/utils/dates";
 import { useMoneyOnHand } from "@/lib/hooks/useMoneyOnHand";
 import { formatCurrency } from "@/lib/utils/currency";
 import { useT } from "@/lib/i18n";
@@ -28,12 +29,15 @@ export default function FamilyHistoryPage({
 }) {
   const { householdId, familyId } = use(params);
   const t = useT();
-  const { canFinancial, canExport } = usePermissions();
+  const { canFinancial } = usePermissions();
   const [family, setFamily] = useState<Family | null>(null);
   const [householdName, setHouseholdName] = useState("");
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
   const [monthPayments, setMonthPayments] = useState<Payment[]>([]);
-  const [filter, setFilter] = useState<Filter>({ month: currentMonthKey() });
+  // History opens on ALL TIME so old payments are visible (and printable)
+  // straight away. Previously it opened on the current month only, which
+  // looked empty for any family that had not paid this month.
+  const [filter, setFilter] = useState<Filter>("all");
   const [monthNav, setMonthNav] = useState<string>(currentMonthKey());
   const [loading, setLoading] = useState(true);
   const { moh } = useMoneyOnHand();
@@ -76,17 +80,15 @@ export default function FamilyHistoryPage({
   const totalPaid = displayed.reduce((s, p) => s + (p.amount ?? 0), 0);
   const target = family?.contributionTarget ?? 0;
   const cur = moh.currency || t("common.dash");
-  const period =
-    filter === "all"
-      ? t("payments.allTime")
-      : toMonthKey(new Date(filter.month + "-01"));
   const allTimePeriod = t("payments.allTime");
+  const period = filter === "all" ? allTimePeriod : filter.month;
 
   if (loading) {
     return (
       <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
     );
   }
+
   if (!family) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -137,22 +139,26 @@ export default function FamilyHistoryPage({
               size="sm"
               onClick={() => setFilter("all")}
             >
-              {t("payments.allTime")}
+              {allTimePeriod}
             </Button>
-            <div className="flex items-center gap-2">
-              <MonthNavigator
-                month={monthNav}
-                onChange={(m) => {
-                  setMonthNav(m);
-                  setFilter({ month: m });
-                }}
-                capAtCurrent={false}
-              />
-            </div>
+            <Button
+              variant={filter === "all" ? "outline" : "default"}
+              size="sm"
+              onClick={() => setFilter({ month: monthNav })}
+            >
+              {/* TODO: localise this later */}
+              By month
+            </Button>
+            <MonthNavigator
+              month={monthNav}
+              onChange={(m) => {
+                setMonthNav(m);
+                setFilter({ month: m });
+              }}
+              capAtCurrent={false}
+            />
             <div className="text-xs text-muted-foreground">
-              {t("payments.showing", {
-                period: filter === "all" ? allTimePeriod : period,
-              })}
+              {t("payments.showing", { period })}
             </div>
             <PerScreenExportButton
               buildFilter={() => ({
