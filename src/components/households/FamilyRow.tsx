@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+
+import { useMemo } from "react";
 import Link from "next/link";
 import type { Family, FamilyMonthlySummary, Payment } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils/currency";
 import { useMoneyOnHand } from "@/lib/hooks/useMoneyOnHand";
-import { subscribePayments } from "@/lib/services/payments";
 import { deriveFamilySummary } from "@/lib/services/derived";
 import { EditFamilyDialog } from "@/components/households/EditFamilyDialog";
 import { FamilyMembersDialog } from "@/components/households/FamilyMembersDialog";
@@ -19,26 +19,29 @@ export function FamilyRow({
   householdId,
   family,
   status,
+  payments,
 }: {
   householdId: string;
   family: Family;
   status: FamilyMonthlySummary | null;
+  /**
+   * This family's payments, passed down from the household page's shared
+   * store. The row no longer opens its own payments listener.
+   */
+  payments: Payment[];
 }) {
   const { moh } = useMoneyOnHand();
   const t = useT();
   const { canFinancial, canEditFamilies, canDelete } = usePermissions();
   const cur = moh.currency || t("common.dash");
-  const [payments, setPayments] = useState<Payment[]>([]);
-  useEffect(
-    () => subscribePayments(householdId, family.id, setPayments),
-    [householdId, family.id],
-  );
+
   const summary = useMemo(
     () => deriveFamilySummary(family, payments, new Date()),
     [family, payments],
   );
   const shortfall = Math.max(0, summary.totalExpected - summary.totalPaid);
   const zeroTarget = family.contributionTarget === 0;
+
   return (
     <tr
       className={cn(

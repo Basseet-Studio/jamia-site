@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * useHouseholdPayments — every payment under a household (all families,
- * including soft-deleted). Uses the shared householdPaymentsStore, so it adds
- * NO extra Firestore reads when the household page is already open.
+ * useHouseholdPayments — families + every payment under a household (all
+ * families, including soft-deleted), from the shared householdPaymentsStore.
+ * Adds NO Firestore listeners of its own: every screen showing the same
+ * household shares one families listener + one payments listener per family.
  *
  * The second argument is kept only for call-site compatibility; it is ignored.
  */
@@ -11,22 +12,41 @@ import { useEffect, useState } from "react";
 import { subscribeHouseholdPayments } from "@/lib/services/householdPaymentsStore";
 import type { Family, Payment } from "@/lib/types";
 
+export interface HouseholdPaymentsState {
+  families: Family[];
+  payments: Payment[];
+  /** New Map on every update so useMemo deps see the change. */
+  paymentsByFamily: ReadonlyMap<string, Payment[]>;
+  /** True until families and every family's payments have loaded once. */
+  loading: boolean;
+}
+
+const EMPTY: HouseholdPaymentsState = {
+  families: [],
+  payments: [],
+  paymentsByFamily: new Map(),
+  loading: true,
+};
+
 export function useHouseholdPayments(
   householdId: string,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _families?: Family[],
-): { payments: Payment[]; loading: boolean } {
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [loading, setLoading] = useState(true);
+): HouseholdPaymentsState {
+  const [state, setState] = useState<HouseholdPaymentsState>(EMPTY);
 
   useEffect(() => {
+    setState(EMPTY);
     if (!householdId) return;
-    setLoading(true);
     return subscribeHouseholdPayments(householdId, (s) => {
-      setPayments(s.payments);
-      setLoading(!s.ready);
+      setState({
+        families: s.families,
+        payments: s.payments,
+        paymentsByFamily: new Map(s.paymentsByFamily),
+        loading: !s.ready,
+      });
     });
   }, [householdId]);
 
-  return { payments, loading };
+  return state;
 }

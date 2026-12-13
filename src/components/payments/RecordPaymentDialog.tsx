@@ -103,6 +103,7 @@ export function RecordPaymentDialog({
   });
 
   useEffect(() => {
+    if (!open) return;
     const offFamily = subscribeFamily(householdId, familyId, setFamily);
     const offPayments = subscribePayments(householdId, familyId, setPayments);
     const offHousehold = subscribeHousehold(householdId, setHousehold);
@@ -111,7 +112,7 @@ export function RecordPaymentDialog({
       offPayments();
       offHousehold();
     };
-  }, [householdId, familyId]);
+  }, [open, householdId, familyId]);
 
   // Reset success panel when dialog closes.
   useEffect(() => {

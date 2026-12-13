@@ -80,7 +80,12 @@ export function deriveFamilySummary(
   };
 }
 
-function statusesFor(
+/**
+ * Pure: per-family status for one month, active families only. Used by the
+ * live subscription below and directly by screens that already hold the
+ * household's payments (no extra listener).
+ */
+export function deriveFamilyMonthlyStatuses(
   families: Family[],
   paymentsByFamily: ReadonlyMap<string, Payment[]>,
   month: string,
@@ -113,15 +118,14 @@ export function subscribeFamilyMonthlyStatuses(
   callback: (summaries: FamilyMonthlySummary[]) => void,
 ): Unsubscribe {
   return subscribeHouseholdPayments(householdId, (s) => {
-    callback(statusesFor(s.families, s.paymentsByFamily, month));
+    callback(deriveFamilyMonthlyStatuses(s.families, s.paymentsByFamily, month));
   });
 }
 
 /**
  * Monthly summary for one household. totalCollected = sum of payments for
  * the month across all families (active AND inactive). Shares the same
- * listeners as the household page (previously opened 2 extra families
- * listeners + a full + a month-filtered payments listener per family).
+ * listeners as the household page.
  */
 export function subscribeHouseholdMonthlySummary(
   householdId: string,
@@ -131,10 +135,9 @@ export function subscribeHouseholdMonthlySummary(
   return subscribeHouseholdPayments(householdId, (s) => {
     const activeFamilies = s.families.filter((f) => f.active);
     const statusById = new Map(
-      statusesFor(s.families, s.paymentsByFamily, month).map((x) => [
-        x.familyId,
-        x,
-      ]),
+      deriveFamilyMonthlyStatuses(s.families, s.paymentsByFamily, month).map(
+        (x) => [x.familyId, x],
+      ),
     );
     const familiesPaidFull = activeFamilies.filter(
       (f) =>

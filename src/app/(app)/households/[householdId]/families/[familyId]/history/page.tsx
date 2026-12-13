@@ -1,10 +1,7 @@
 "use client";
 
 import { use, useEffect, useMemo, useState } from "react";
-import {
-  subscribePayments,
-  subscribeFamilyPaymentsByMonth,
-} from "@/lib/services/payments";
+import { subscribePayments } from "@/lib/services/payments";
 import { subscribeFamily } from "@/lib/services/families";
 import { subscribeHousehold } from "@/lib/services/households";
 import { PaymentHistoryTable } from "@/components/payments/PaymentHistoryTable";
@@ -33,10 +30,8 @@ export default function FamilyHistoryPage({
   const [family, setFamily] = useState<Family | null>(null);
   const [householdName, setHouseholdName] = useState("");
   const [allPayments, setAllPayments] = useState<Payment[]>([]);
-  const [monthPayments, setMonthPayments] = useState<Payment[]>([]);
   // History opens on ALL TIME so old payments are visible (and printable)
-  // straight away. Previously it opened on the current month only, which
-  // looked empty for any family that had not paid this month.
+  // straight away.
   const [filter, setFilter] = useState<Filter>("all");
   const [monthNav, setMonthNav] = useState<string>(currentMonthKey());
   const [loading, setLoading] = useState(true);
@@ -56,26 +51,18 @@ export default function FamilyHistoryPage({
     });
   }, [householdId]);
 
+  // One payments listener for this family. The month view is filtered in
+  // memory — it used to open a second, month-filtered listener on the same
+  // subcollection.
   useEffect(() => {
     const off = subscribePayments(householdId, familyId, setAllPayments);
     return off;
   }, [householdId, familyId]);
 
-  useEffect(() => {
-    if (filter === "all") return;
-    const off = subscribeFamilyPaymentsByMonth(
-      householdId,
-      familyId,
-      filter.month,
-      setMonthPayments,
-    );
-    return off;
-  }, [householdId, familyId, filter]);
-
   const displayed = useMemo(() => {
     if (filter === "all") return allPayments;
-    return monthPayments;
-  }, [filter, allPayments, monthPayments]);
+    return allPayments.filter((p) => p.month === filter.month);
+  }, [filter, allPayments]);
 
   const totalPaid = displayed.reduce((s, p) => s + (p.amount ?? 0), 0);
   const target = family?.contributionTarget ?? 0;

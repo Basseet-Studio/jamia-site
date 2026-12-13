@@ -1,10 +1,8 @@
 "use client";
 
 import { use, useEffect, useMemo, useState } from "react";
-import { subscribeFamilies } from "@/lib/services/families";
-import { subscribeFamilyMonthlyStatuses } from "@/lib/services/derived";
+import { deriveFamilyMonthlyStatuses } from "@/lib/services/derived";
 import { subscribeHousehold } from "@/lib/services/households";
-import { subscribeHouseholdPendingExpenses } from "@/lib/services/expenses";
 import { AddFamilyDialog } from "@/components/households/AddFamilyDialog";
 import { AddExpenseDialog } from "@/components/expenses/AddExpenseDialog";
 import { ExpenseTable } from "@/components/expenses/ExpenseTable";
@@ -32,11 +30,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type {
-  Expense,
   Family,
   FamilyMonthlyStatus,
   FamilyMonthlySummary,
   Household,
+  Payment,
 } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils/currency";
 import { useMoneyOnHand } from "@/lib/hooks/useMoneyOnHand";
@@ -57,6 +55,8 @@ const STATUS_OPTIONS: FamilyMonthlyStatus[] = [
   "Over",
 ];
 
+const NO_PAYMENTS: Payment[] = [];
+
 export default function HouseholdDetailPage({
   params,
 }: {
@@ -68,9 +68,6 @@ export default function HouseholdDetailPage({
   const { moh } = useMoneyOnHand();
   const cur = moh.currency || t("common.dash");
   const [household, setHousehold] = useState<Household | null>(null);
-  const [families, setFamilies] = useState<Family[]>([]);
-  const [statuses, setStatuses] = useState<FamilyMonthlySummary[]>([]);
-  const [householdExpenses, setHouseholdExpenses] = useState<Expense[]>([]);
   const [month, setMonth] = useState<string>(currentMonthKey());
   const [showSoftDeleted, setShowSoftDeleted] = useState<boolean>(false);
   const [nameSort, setNameSort] = useState<"asc" | "desc">("asc");
@@ -82,9 +79,18 @@ export default function HouseholdDetailPage({
   // Payment history section (all families of this member/household).
   const [historyAllTime, setHistoryAllTime] = useState(true);
   const [historyFamilyId, setHistoryFamilyId] = useState<string>(ALL_FAMILIES);
+
+  // ONE shared listener set for this household: families + payments per
+  // family. Family rows, statuses, totals and history all read from it.
+  const {
+    families,
+    payments: householdPayments,
+    paymentsByFamily,
+    loading: paymentsLoading,
+  } = useHouseholdPayments(householdId);
+  // Totals + pending household expenses (one expenses listener, shared).
   const financialSummary = useHouseholdFinancialSummary(householdId);
-  const { payments: householdPayments, loading: paymentsLoading } =
-    useHouseholdPayments(householdId, families);
+  const householdExpenses = financialSummary.pendingExpenses;
 
   useEffect(() => {
     const off = subscribeHousehold(householdId, (h) => {
@@ -94,23 +100,11 @@ export default function HouseholdDetailPage({
     return off;
   }, [householdId]);
 
-  useEffect(() => {
-    const off = subscribeFamilies(householdId, setFamilies);
-    return off;
-  }, [householdId]);
-
-  useEffect(() => {
-    const off = subscribeFamilyMonthlyStatuses(householdId, month, setStatuses);
-    return off;
-  }, [householdId, month]);
-
-  useEffect(() => {
-    const off = subscribeHouseholdPendingExpenses(
-      householdId,
-      setHouseholdExpenses,
-    );
-    return off;
-  }, [householdId]);
+  // Month change is a re-computation only — no Firestore reads.
+  const statuses = useMemo(
+    () => deriveFamilyMonthlyStatuses(families, paymentsByFamily, month),
+    [families, paymentsByFamily, month],
+  );
 
   const statusById = useMemo(() => {
     const m = new Map<string, FamilyMonthlySummary>();
@@ -344,7 +338,11 @@ export default function HouseholdDetailPage({
           </div>
         </CardHeader>
         <CardContent>
-          {families.length === 0 ? (
+          {paymentsLoading && families.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("common.loading")}
+            </p>
+          ) : families.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("householdDetail.noFamilies")}
             </p>
@@ -384,6 +382,7 @@ export default function HouseholdDetailPage({
                     householdId={householdId}
                     family={f}
                     status={statusById.get(f.id) ?? null}
+                    payments={paymentsByFamily.get(f.id) ?? NO_PAYMENTS}
                   />
                 ))}
               </TableBody>
