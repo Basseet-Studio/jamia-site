@@ -14,7 +14,13 @@
  *
  * Gated behind POOL_VERIFY=1 so the normal unit run skips it. To run:
  *
- *   npm run emulators:start   # auth + firestore (rules enforced)
+ *   # Terminal 1 — auth + firestore emulators (rules enforced).
+ *   # firebase-tools 15 needs Java 21+; this Mac has it at
+ *   # /opt/homebrew/opt/openjdk@21 (system java is 17 and will fail):
+ *   PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH" \
+ *     npx firebase-tools emulators:start --only auth,firestore
+ *
+ *   # Terminal 2:
  *   POOL_VERIFY=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 \
  *   NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true \
  *   NEXT_PUBLIC_FIREBASE_PROJECT_ID=pool-rules-verify \
@@ -74,6 +80,19 @@ describe.skipIf(
         });
       } catch {
         // already connected
+      }
+
+      // The emulator keeps documents between runs — clear this project's data
+      // so the scenario (and its absolute sums) are deterministic on every
+      // re-run. Auth users are separate; the sign-in fallback below handles
+      // those.
+      try {
+        await fetch(
+          "http://127.0.0.1:8080/emulator/v1/projects/pool-rules-verify/databases/(default)/documents",
+          { method: "DELETE" },
+        );
+      } catch {
+        // Fresh emulator — nothing to clear.
       }
 
       // Sign in (auth emulator keeps users across re-runs — fall back to sign-in).

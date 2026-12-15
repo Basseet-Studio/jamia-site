@@ -13,8 +13,8 @@
  * The "atomic with ..." cases are guaranteed by the call site — each mutator
  * wraps its row write and the MOH shift in a single `runTransaction`. This
  * test file covers the helper surface; the atomicity claim itself is asserted
- * by the emulator-backed tests in `payments.atomicity.test.ts` and
- * `expenses.atomicity.test.ts`.
+ * end-to-end (real services + emulator + enforced rules) in
+ * `tests/unit/services/pool.rules.test.ts` (run with POOL_VERIFY=1).
  */
 import { describe, expect, it } from "vitest";
 import * as svc from "@/lib/services/moneyOnHand";
