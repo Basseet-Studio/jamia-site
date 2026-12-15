@@ -342,9 +342,13 @@ service cloud.firestore {
         && request.resource.data.householdId == resource.data.householdId
         && request.resource.data.familyId == resource.data.familyId
         && request.resource.data.mosqueSubCategory == resource.data.mosqueSubCategory
-        && request.resource.data.attachmentPath == resource.data.get('attachmentPath', null)
-        && request.resource.data.attachmentFileName == resource.data.get('attachmentFileName', null)
-        && request.resource.data.attachmentMimeType == resource.data.get('attachmentMimeType', null);
+        // Use .get(..., null) on BOTH sides: dot access on a field the doc
+        // does not have (e.g. a recurring expense created without attachment
+        // fields) fails the whole rule, so withdraw is denied even for a
+        // full admin with "Missing or insufficient permissions".
+        && request.resource.data.get('attachmentPath', null) == resource.data.get('attachmentPath', null)
+        && request.resource.data.get('attachmentFileName', null) == resource.data.get('attachmentFileName', null)
+        && request.resource.data.get('attachmentMimeType', null) == resource.data.get('attachmentMimeType', null);
 
       allow update: if canWriteFinancial()
         && resource.data.withdrawn == true

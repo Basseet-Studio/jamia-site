@@ -138,6 +138,10 @@ export function RecalculateMoneyOnHandCard() {
                 value={formatCurrency(result.paymentsSum, cur)}
               />
               <BreakdownRow
+                label={t("settings.recalculateContributions")}
+                value={formatCurrency(result.contributionsSum, cur)}
+              />
+              <BreakdownRow
                 label={t("settings.recalculateWithdrawn")}
                 value={formatCurrency(result.withdrawnSum, cur)}
               />
@@ -152,6 +156,10 @@ export function RecalculateMoneyOnHandCard() {
               <BreakdownRow
                 label={t("settings.resetBooksDeletedPayments")}
                 value={String(resetResult.deletedPayments)}
+              />
+              <BreakdownRow
+                label={t("settings.resetBooksDeletedContributions")}
+                value={String(resetResult.deletedContributions)}
               />
               <BreakdownRow
                 label={t("settings.resetBooksDeletedExpenses")}

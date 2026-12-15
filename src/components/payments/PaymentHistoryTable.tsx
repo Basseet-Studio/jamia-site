@@ -91,10 +91,13 @@ export function PaymentHistoryTable({
             <TableHead>{t("payments.tableNote")}</TableHead>
             <TableHead>{t("payments.tableRecordedBy")}</TableHead>
             <TableHead>{t("payments.tableRecordedAt")}</TableHead>
-            {/* TODO: localise this later */}
-            <TableHead>Receipt</TableHead>
             <TableHead className="text-right">
               {t("payments.tableAction")}
+            </TableHead>
+            {/* TODO: localise this later */}
+            {/* Sticky so the A5 Print button stays visible while scrolling. */}
+            <TableHead className="sticky right-0 z-10 bg-background">
+              Receipt
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -135,18 +138,6 @@ export function PaymentHistoryTable({
                 <TableCell className="text-sm tabular-nums">
                   {recordedAt ? format(recordedAt, "yyyy-MM-dd HH:mm") : dash}
                 </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {formatReceiptSerial("payment", p.receiptNo)}
-                    </span>
-                    <ReceiptPrintButtons ctx={ctx} />
-                    <AttachmentLink
-                      path={p.attachmentPath}
-                      fileName={p.attachmentFileName}
-                    />
-                  </div>
-                </TableCell>
                 <TableCell className="text-right">
                   {canDelete ? (
                     <DeletePaymentDialog
@@ -158,6 +149,18 @@ export function PaymentHistoryTable({
                       coverageGroupId={p.coverageGroupId}
                     />
                   ) : null}
+                </TableCell>
+                <TableCell className="sticky right-0 z-10 bg-background">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {formatReceiptSerial("payment", p.receiptNo)}
+                    </span>
+                    <ReceiptPrintButtons ctx={ctx} />
+                    <AttachmentLink
+                      path={p.attachmentPath}
+                      fileName={p.attachmentFileName}
+                    />
+                  </div>
                 </TableCell>
               </TableRow>
             );

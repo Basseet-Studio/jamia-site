@@ -49,22 +49,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const contentMaxWidth = wideContent ? "max-w-screen-2xl" : "max-w-6xl";
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen min-w-0 flex-col">
       <header className="border-b">
         <div
           className={cn(
-            "mx-auto flex items-center justify-between px-4 py-3",
+            "mx-auto flex min-w-0 items-center justify-between px-4 py-3",
             contentMaxWidth,
           )}
         >
-          <div className="flex items-center gap-6">
+          <div className="flex min-w-0 items-center gap-6">
             <Link
               href={isFullAdmin ? "/dashboard" : "/households"}
               className="text-base font-semibold"
             >
               {t("brand.name")}
             </Link>
-            <nav className="flex items-center gap-2">
+            <nav className="flex flex-wrap items-center gap-2">
               {navItems.map((it) => {
                 const active =
                   pathname === it.href || pathname?.startsWith(it.href + "/");
@@ -107,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
       <main
         className={cn(
-          "mx-auto w-full flex-1 px-4 py-6",
+          "mx-auto w-full min-w-0 flex-1 px-4 py-6",
           contentMaxWidth,
         )}
       >

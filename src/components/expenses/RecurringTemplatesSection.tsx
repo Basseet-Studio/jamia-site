@@ -34,6 +34,8 @@ import { usePermissions } from "@/lib/hooks/usePermissions";
 import { useT } from "@/lib/i18n";
 import { formatCurrency } from "@/lib/utils/currency";
 import { PerScreenExportButton } from "@/components/excel/PerScreenExportButton";
+import { ReceiptPrintButtons } from "@/components/receipts/ReceiptPrintButtons";
+import { buildExpenseReceiptContext } from "@/lib/services/receiptPdfContext";
 import { subscribeExpenses } from "@/lib/services/expenses";
 import type {
   Expense,
@@ -211,7 +213,17 @@ export function RecurringTemplatesSection({
           </p>
         ) : (
           <ul className="divide-y">
-            {active.map((row) => (
+            {active.map((row) => {
+              // Withdrawn this month → offer the same A5 receipt print as
+              // the Chelavakal table, from the expense already loaded above.
+              const monthExpense =
+                row.currentMonthStatus === "Withdrawn" &&
+                row.currentMonthExpenseId
+                  ? (monthExpenses.find(
+                      (e) => e.id === row.currentMonthExpenseId,
+                    ) ?? null)
+                  : null;
+              return (
               <li
                 key={row.id}
                 className="flex flex-wrap items-center justify-between gap-3 py-2"
@@ -241,6 +253,13 @@ export function RecurringTemplatesSection({
                   >
                     {t(statusKey(row.currentMonthStatus))}
                   </Badge>
+                  {monthExpense ? (
+                    <ReceiptPrintButtons
+                      ctx={buildExpenseReceiptContext(monthExpense, {
+                        currency,
+                      })}
+                    />
+                  ) : null}
                   {canFinancial ? (
                     <Button
                       size="sm"
@@ -268,7 +287,8 @@ export function RecurringTemplatesSection({
                   ) : null}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
         {archived.length > 0 ? (

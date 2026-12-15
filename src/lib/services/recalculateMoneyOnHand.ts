@@ -10,6 +10,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { getDb } from "@/lib/firebase/client";
+import { listContributions } from "@/lib/services/contributions";
 import { listExpenses } from "@/lib/services/expenses";
 import { listFamilies } from "@/lib/services/families";
 import { listAllHouseholds } from "@/lib/services/households";
@@ -23,11 +24,11 @@ export type { RecalculateMoneyOnHandResult };
 
 /**
  * Rebuild `settings/global.moneyOnHand` from source documents:
- *   openingBalance + Σ all payments (all households/families) − Σ withdrawn expenses
+ *   openingBalance + Σ all payments (all households/families) + Σ all Sambhaavana (contributions) − Σ withdrawn expenses
  *
  * Walks nested payment paths (same pattern as Excel export) so soft-deleted
  * households and families are included. Does not invent a zero — leftover
- * Varisankya or opening balance remain in the total.
+ * Varisankya, Sambhaavana, or opening balance remain in the total.
  */
 export async function recalculateMoneyOnHand(
   uid: string,
@@ -43,6 +44,12 @@ export async function recalculateMoneyOnHand(
   const paymentsSum = paymentsByFamily
     .flat()
     .reduce((sum, p) => sum + p.amount, 0);
+
+  const contributions = await listContributions();
+  const contributionsSum = contributions.reduce(
+    (sum, c) => sum + c.amount,
+    0,
+  );
 
   const expenses = await listExpenses("all");
   const withdrawnSum = expenses
@@ -66,6 +73,7 @@ export async function recalculateMoneyOnHand(
     const next = computeMoneyOnHandFromParts(
       openingBalance,
       paymentsSum,
+      contributionsSum,
       withdrawnSum,
     );
 
@@ -80,6 +88,7 @@ export async function recalculateMoneyOnHand(
       next,
       openingBalance,
       paymentsSum,
+      contributionsSum,
       withdrawnSum,
     };
   });

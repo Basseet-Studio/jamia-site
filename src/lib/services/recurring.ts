@@ -31,6 +31,7 @@ import {
 import { toMonthKey } from "@/lib/utils/dates";
 import { getSettingsSnapInTx } from "@/lib/services/moneyOnHand";
 import { nextReceiptNumbers } from "@/lib/services/receiptSerial";
+import { attachmentFieldsFromInput } from "@/lib/services/attachments";
 import type {
   MosqueSubCategory,
   RecurringTemplate,
@@ -220,6 +221,9 @@ export async function addRecurringForMonth(
       familyId: null,
       mosqueSubCategory: tpl.mosqueSubCategory,
       receiptNo: numbers[0],
+      // Same explicit null attachment fields a manual Chelavakal gets, so
+      // recurring rows match the shape the withdraw security rule expects.
+      ...attachmentFieldsFromInput(null),
     });
   });
   void toMonthKey;

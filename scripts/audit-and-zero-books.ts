@@ -5,8 +5,9 @@
  *   pnpm tsx scripts/audit-and-zero-books.ts
  *   pnpm tsx scripts/audit-and-zero-books.ts --apply
  *
- * --apply: deletes ALL payment docs, deletes ALL expense docs, sets
- * openingBalance=0 and moneyOnHand=0. Keeps households + families (members).
+ * --apply: deletes ALL payment docs, deletes ALL contribution (Sambhaavana)
+ * docs, deletes ALL expense docs, sets openingBalance=0 and moneyOnHand=0.
+ * Keeps households + families (members).
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -106,6 +107,19 @@ async function main() {
       }
       console.log("paySum=", paySum);
 
+      const contribSnap = await db.collection("contributions").get();
+      let contribSum = 0;
+      console.log("=== CONTRIBUTIONS (Sambhaavana) ===", contribSnap.size);
+      for (const d of contribSnap.docs) {
+        const x = d.data();
+        const amount = typeof x.amount === "number" ? x.amount : 0;
+        contribSum += amount;
+        console.log(
+          `  ${amount} | ${x.contributorName ?? ""} | ${d.ref.path}`,
+        );
+      }
+      console.log("contribSum=", contribSum);
+
       const expSnap = await db.collection("expenses").get();
       let withdrawnSum = 0;
       console.log("=== EXPENSES ===", expSnap.size);
@@ -130,8 +144,8 @@ async function main() {
       console.log("=== BALANCE ===", {
         opening,
         storedMoH,
-        expected: opening + paySum - withdrawnSum,
-        drift: storedMoH - (opening + paySum - withdrawnSum),
+        expected: opening + paySum + contribSum - withdrawnSum,
+        drift: storedMoH - (opening + paySum + contribSum - withdrawnSum),
       });
 
       if (!APPLY) {
@@ -142,6 +156,10 @@ async function main() {
       const batch = db.batch();
       let ops = 0;
       for (const d of paySnap.docs) {
+        batch.delete(d.ref);
+        ops += 1;
+      }
+      for (const d of contribSnap.docs) {
         batch.delete(d.ref);
         ops += 1;
       }
@@ -160,6 +178,7 @@ async function main() {
 
       console.log("RESET_DONE", {
         deletedPayments: paySnap.size,
+        deletedContributions: contribSnap.size,
         deletedExpenses: expSnap.size,
         moneyOnHand: 0,
         openingBalance: 0,

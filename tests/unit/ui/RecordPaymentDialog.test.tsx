@@ -236,6 +236,13 @@ describe("RecordPaymentDialog — future months", () => {
 
   it("renders the nearest future month pre-ticked when back is fully paid", async () => {
     renderDialog();
+    const user = userEvent.setup();
+    // The dialog subscribes to payments only once open (its effect gates on
+    // `open`), so the fully-paid back months must be delivered AFTER opening.
+    // Firing before open reaches no listener and the dialog would see no
+    // payments at all.
+    await openDialog(user);
+
     const backPaid: Payment[] = [
       "2026-01",
       "2026-02",
@@ -258,8 +265,6 @@ describe("RecordPaymentDialog — future months", () => {
       paymentListeners.forEach((cb) => cb(backPaid));
     });
 
-    const user = userEvent.setup();
-    await openDialog(user);
     const amountInput = await screen.findByLabelText(/amount/i);
     await user.clear(amountInput);
     await user.type(amountInput, "1500");

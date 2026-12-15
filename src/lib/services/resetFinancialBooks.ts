@@ -1,12 +1,13 @@
 /**
  * Reset financial books to zero while keeping members (households + families).
  *
- * Deletes every payment and expense document, then sets
- * `openingBalance` and `moneyOnHand` to 0. Does not soft-delete or remove
- * households/families.
+ * Deletes every payment, Sambhaavana (contribution), and expense document,
+ * then sets `openingBalance` and `moneyOnHand` to 0. Does not soft-delete or
+ * remove households/families.
  *
- * Uses raw batch deletes (not deletePayment / deleteExpense) so MoH is not
- * shifted N times — the final settings write sets the canonical total.
+ * Uses raw batch deletes (not deletePayment / deleteExpense / deleteContribution)
+ * so MoH is not shifted N times — the final settings write sets the canonical
+ * total.
  */
 import {
   collection,
@@ -25,6 +26,7 @@ import { listPayments } from "@/lib/services/payments";
 
 export type ResetFinancialBooksResult = {
   deletedPayments: number;
+  deletedContributions: number;
   deletedExpenses: number;
   previousMoneyOnHand: number;
   previousOpeningBalance: number;
@@ -71,7 +73,7 @@ async function listAllPaymentPaths(): Promise<string[]> {
 }
 
 /**
- * Wipe all Varisankya + Chelavakal and zero opening/MoH.
+ * Wipe all Varisankya + Sambhaavana + Chelavakal and zero opening/MoH.
  * Members (households + families) are left untouched.
  */
 export async function resetFinancialBooksToZero(
@@ -94,10 +96,13 @@ export async function resetFinancialBooksToZero(
       : previousOpeningBalance;
 
   const paymentPaths = await listAllPaymentPaths();
+  const contributionSnap = await getDocs(collection(db, "contributions"));
+  const contributionPaths = contributionSnap.docs.map((d) => d.ref.path);
   const expenseSnap = await getDocs(collection(db, "expenses"));
   const expensePaths = expenseSnap.docs.map((d) => d.ref.path);
 
   await deletePaths(paymentPaths);
+  await deletePaths(contributionPaths);
   await deletePaths(expensePaths);
 
   await runTransaction(db, async (tx) => {
@@ -117,6 +122,7 @@ export async function resetFinancialBooksToZero(
 
   return {
     deletedPayments: paymentPaths.length,
+    deletedContributions: contributionPaths.length,
     deletedExpenses: expensePaths.length,
     previousMoneyOnHand,
     previousOpeningBalance,

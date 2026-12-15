@@ -20,6 +20,7 @@ import { deleteExpense } from "@/lib/services/expenses";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { ReceiptPrintButtons } from "@/components/receipts/ReceiptPrintButtons";
 import { buildExpenseReceiptContext } from "@/lib/services/receiptPdfContext";
 import { AttachmentLink } from "@/components/receipts/AttachmentLink";
@@ -64,7 +65,8 @@ export function ExpenseTable({ expenses }: { expenses: Expense[] }) {
           <TableHead>{t("expenses.tableType")}</TableHead>
           <TableHead>{t("expenses.tableStatus")}</TableHead>
           <TableHead>{t("expenses.tableNote")}</TableHead>
-          <TableHead className="text-right">
+          {/* Sticky so Print/Withdraw stay visible when the table scrolls. */}
+          <TableHead className="sticky right-0 z-10 bg-background text-right">
             {t("expenses.tableActions")}
           </TableHead>
         </TableRow>
@@ -81,24 +83,29 @@ export function ExpenseTable({ expenses }: { expenses: Expense[] }) {
                     : ""
                 }`
               : t("expenseType.household");
+          // Struck text goes per cell — a row-wide line-through would also
+          // strike the Print button in the sticky actions cell.
+          const strike = e.withdrawn ? "line-through" : undefined;
           return (
             <TableRow
               key={e.id}
               className={
-                e.withdrawn ? "text-muted-foreground line-through" : undefined
+                e.withdrawn ? "text-muted-foreground" : undefined
               }
             >
-              <TableCell className="text-sm tabular-nums">
+              <TableCell
+                className={cn("text-sm tabular-nums", strike)}
+              >
                 {format(date, "yyyy-MM-dd")}
               </TableCell>
-              <TableCell>{e.name}</TableCell>
-              <TableCell className="text-right tabular-nums">
+              <TableCell className={strike}>{e.name}</TableCell>
+              <TableCell className={cn("text-right tabular-nums", strike)}>
                 {formatCurrency(e.amount, cur)}
               </TableCell>
-              <TableCell>
+              <TableCell className={strike}>
                 <Badge variant="secondary">{typeLabel}</Badge>
               </TableCell>
-              <TableCell>
+              <TableCell className={strike}>
                 {e.withdrawn ? (
                   <span className="text-xs text-emerald-700 dark:text-emerald-300">
                     {t("expenses.statusWithdrawn")}
@@ -109,10 +116,12 @@ export function ExpenseTable({ expenses }: { expenses: Expense[] }) {
                   </span>
                 )}
               </TableCell>
-              <TableCell className="text-sm text-muted-foreground">
+              <TableCell
+                className={cn("text-sm text-muted-foreground", strike)}
+              >
                 {e.note || dash}
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell className="sticky right-0 z-10 bg-background text-right">
                 <div className="flex justify-end gap-2">
                   {e.withdrawn ? (
                     <ReceiptPrintButtons

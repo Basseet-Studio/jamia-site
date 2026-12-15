@@ -32,9 +32,10 @@ import type { MoneyOnHand, Setting } from "@/lib/types";
 export function computeMoneyOnHandFromParts(
   openingBalance: number,
   paymentsSum: number,
+  contributionsSum: number,
   withdrawnSum: number,
 ): number {
-  return openingBalance + paymentsSum - withdrawnSum;
+  return openingBalance + paymentsSum + contributionsSum - withdrawnSum;
 }
 
 export type RecalculateMoneyOnHandResult = {
@@ -42,6 +43,7 @@ export type RecalculateMoneyOnHandResult = {
   next: number;
   openingBalance: number;
   paymentsSum: number;
+  contributionsSum: number;
   withdrawnSum: number;
 };
 
