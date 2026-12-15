@@ -60,11 +60,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex min-w-0 items-center gap-6">
             <Link
               href={isFullAdmin ? "/dashboard" : "/households"}
-              className="text-base font-semibold"
+              className="shrink-0 text-base font-semibold"
             >
               {t("brand.name")}
             </Link>
-            <nav className="flex flex-wrap items-center gap-2">
+            {/* One line, always: the nav scrolls horizontally inside itself
+                instead of wrapping, so it can never force the page wider
+                than the viewport (which pushed Print/Withdraw off-screen). */}
+            <nav className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap">
               {navItems.map((it) => {
                 const active =
                   pathname === it.href || pathname?.startsWith(it.href + "/");
