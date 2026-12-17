@@ -49,48 +49,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const contentMaxWidth = wideContent ? "max-w-screen-2xl" : "max-w-6xl";
 
   return (
-    <div className="flex min-h-screen min-w-0 flex-col">
-      <header className="border-b">
-        <div
-          className={cn(
-            "mx-auto flex min-w-0 items-center justify-between px-4 py-3",
-            contentMaxWidth,
-          )}
-        >
-          <div className="flex min-w-0 items-center gap-6">
-            <Link
-              href={isFullAdmin ? "/dashboard" : "/households"}
-              className="shrink-0 text-base font-semibold"
-            >
-              {t("brand.name")}
-            </Link>
-            {/* One line, always: the nav scrolls horizontally inside itself
-                instead of wrapping, so it can never force the page wider
-                than the viewport (which pushed Print/Withdraw off-screen). */}
-            <nav className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap">
-              {navItems.map((it) => {
-                const active =
-                  pathname === it.href || pathname?.startsWith(it.href + "/");
-                return (
-                  <Link
-                    key={it.href}
-                    href={it.href}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 text-sm uppercase tracking-wide",
-                      active
-                        ? "bg-muted font-medium"
-                        : "text-muted-foreground hover:bg-muted",
-                    )}
-                  >
-                    {t(it.labelKey)}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-          <div className="flex items-center gap-3">
+    <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden">
+      <header className="min-w-0 border-b">
+        <div className="flex w-full min-w-0 flex-nowrap items-center gap-6 overflow-x-auto px-4 py-3">
+          <Link
+            href={isFullAdmin ? "/dashboard" : "/households"}
+            className="shrink-0 whitespace-nowrap text-base font-semibold"
+          >
+            {t("brand.name")}
+          </Link>
+          <nav className="flex shrink-0 flex-nowrap items-center gap-2">
+            {navItems.map((it) => {
+              const active =
+                pathname === it.href || pathname?.startsWith(it.href + "/");
+              return (
+                <Link
+                  key={it.href}
+                  href={it.href}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm uppercase tracking-wide",
+                    active
+                      ? "bg-muted font-medium"
+                      : "text-muted-foreground hover:bg-muted",
+                  )}
+                >
+                  {t(it.labelKey)}
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-3">
             {admin ? (
-              <span className="text-sm text-muted-foreground">
+              <span className="shrink-0 whitespace-nowrap text-sm text-muted-foreground">
                 {admin.displayName} · {admin.email}
                 {admin.role === "clerk" ? " · clerk" : ""}
               </span>
@@ -98,6 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Button
               variant="outline"
               size="sm"
+              className="shrink-0"
               onClick={async () => {
                 await signOut();
                 router.replace("/sign-in");
