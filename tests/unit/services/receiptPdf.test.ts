@@ -242,11 +242,11 @@ describe("payment receipts covering several months", () => {
     ]);
   });
 
-  it("prints family name then household name on separate rows", () => {
+  it("prints household name then family name on separate rows", () => {
     const p = payment({});
     expect(buildReceiptModel(paymentCtx(p, [p])).particulars.slice(0, 2)).toEqual([
-      { text: "Fam", amount: null },
       { text: "HH", amount: null },
+      { text: "Fam", amount: null },
     ]);
   });
 

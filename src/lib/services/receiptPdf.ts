@@ -311,8 +311,8 @@ export function buildReceiptModel(
       ).sort((a, b) => a.month.localeCompare(b.month));
       const total = roundMoney(payments.reduce((s, p) => s + p.amount, 0));
       const particulars: ReceiptParticular[] = [
-        { text: ctx.familyName, amount: null },
         { text: ctx.householdName, amount: null },
+        { text: ctx.familyName, amount: null },
       ];
       if (payments.length > SUMMARY_MONTH_THRESHOLD) {
         const amounts = payments.map((p) => p.amount);
@@ -472,9 +472,6 @@ export function buildReceiptPdfDoc(
   };
 
   let y = top + 4;
-  doc.setFontSize(9);
-  doc.text(`Date ${model.date}`, right - 4, y, { align: "right" });
-  y += 4;
   if (orgNameImage) {
     const maxW = innerW - 8;
     const scale = orgNameImage.widthMm > maxW ? maxW / orgNameImage.widthMm : 1;
