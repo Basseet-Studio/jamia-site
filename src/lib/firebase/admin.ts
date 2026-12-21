@@ -3,11 +3,15 @@
  * `admins/{uid}` for receipt API routes.
  */
 import { readFileSync } from "node:fs";
+import { isAbsolute, resolve } from "node:path";
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 
 let _app: App | null = null;
+
+const CONFIG_ERROR =
+  "Firebase Admin is not configured. Set FIREBASE_SERVICE_ACCOUNT_JSON (single-line JSON) or GOOGLE_APPLICATION_CREDENTIALS.";
 
 function normalizePrivateKey(key: string): string {
   return key.replace(/\\n/g, "\n");
@@ -21,9 +25,28 @@ function parseServiceAccountJson(raw: string): Record<string, unknown> {
   return parsed;
 }
 
+function isUsableServiceAccountJson(raw: string | undefined): raw is string {
+  if (!raw) return false;
+  const trimmed = raw.trim();
+  // Next.js env files only keep the first line, so pretty-printed JSON
+  // arrives as "{" and must be treated as missing.
+  return trimmed.length > 10 && trimmed !== "{";
+}
+
+function resolveCredentialPath(credPath: string): string {
+  return isAbsolute(credPath) ? credPath : resolve(process.cwd(), credPath);
+}
+
+function usingFirebaseEmulator(): boolean {
+  return Boolean(
+    process.env.FIRESTORE_EMULATOR_HOST?.trim() ||
+      process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim(),
+  );
+}
+
 function loadServiceAccount(): Record<string, unknown> | null {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
-  if (raw && raw.length > 10) {
+  if (isUsableServiceAccountJson(raw)) {
     try {
       return parseServiceAccountJson(raw);
     } catch {
@@ -35,8 +58,9 @@ function loadServiceAccount(): Record<string, unknown> | null {
 
   const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
   if (credPath) {
+    const resolved = resolveCredentialPath(credPath);
     try {
-      return parseServiceAccountJson(readFileSync(credPath, "utf8"));
+      return parseServiceAccountJson(readFileSync(resolved, "utf8"));
     } catch {
       throw new Error(
         `Failed to read service account from GOOGLE_APPLICATION_CREDENTIALS (${credPath})`,
@@ -45,6 +69,14 @@ function loadServiceAccount(): Record<string, unknown> | null {
   }
 
   return null;
+}
+
+export function isFirebaseAdminConfigured(): boolean {
+  return (
+    isUsableServiceAccountJson(
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim(),
+    ) || Boolean(process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim())
+  );
 }
 
 function getAdminApp(): App {
@@ -68,12 +100,10 @@ function getAdminApp(): App {
       credential: cert(serviceAccount as Parameters<typeof cert>[0]),
       projectId,
     });
-  } else if (projectId) {
+  } else if (projectId && usingFirebaseEmulator()) {
     _app = initializeApp({ projectId });
   } else {
-    throw new Error(
-      "Firebase Admin is not configured. Set FIREBASE_SERVICE_ACCOUNT_JSON (single-line JSON) or GOOGLE_APPLICATION_CREDENTIALS.",
-    );
+    throw new Error(CONFIG_ERROR);
   }
   return _app;
 }

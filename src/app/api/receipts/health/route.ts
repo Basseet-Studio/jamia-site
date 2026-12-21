@@ -1,4 +1,4 @@
-import { getAdminAuth } from "@/lib/firebase/admin";
+import { getAdminAuth, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import {
   AuthError,
   jsonError,
@@ -16,10 +16,7 @@ export async function GET(request: Request) {
       ok: true,
       uid,
       blobConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim()),
-      firebaseAdminConfigured: Boolean(
-        (process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim()?.length ?? 0) >
-          10 || process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim(),
-      ),
+      firebaseAdminConfigured: isFirebaseAdminConfigured(),
     });
   } catch (err) {
     if (err instanceof AuthError) {
