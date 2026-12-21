@@ -187,5 +187,13 @@ export async function readSetting(): Promise<Setting | null> {
       typeof d.receiptAddress === "string" && d.receiptAddress.trim()
         ? d.receiptAddress.trim()
         : RECEIPT_ADDRESS,
+    receiptSealPath:
+      typeof d.receiptSealPath === "string" && d.receiptSealPath.trim()
+        ? d.receiptSealPath.trim()
+        : null,
+    receiptQrPath:
+      typeof d.receiptQrPath === "string" && d.receiptQrPath.trim()
+        ? d.receiptQrPath.trim()
+        : null,
   };
 }

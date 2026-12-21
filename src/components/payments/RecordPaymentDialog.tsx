@@ -266,7 +266,7 @@ export function RecordPaymentDialog({
       date: asTimestamp(saved.date),
       month: slot.month,
       note: saved.note,
-      recordedAt: asTimestamp(saved.date),
+      recordedAt: asTimestamp(new Date()),
       recordedBy: user?.uid ?? "",
       coverageGroupId: saved.coverageGroupId,
       receiptNo: slot.receiptNo,

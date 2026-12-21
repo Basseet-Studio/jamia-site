@@ -16,6 +16,8 @@ describe("isValidReceiptStoragePath", () => {
     expect(
       isValidReceiptStoragePath("receipts/expenses/exp-1/signed.pdf"),
     ).toBe(true);
+    expect(isValidReceiptStoragePath("receipts/branding/seal.png")).toBe(true);
+    expect(isValidReceiptStoragePath("receipts/branding/qr.png")).toBe(true);
   });
 
   it("rejects traversal and absolute paths", () => {
@@ -41,6 +43,8 @@ describe("isValidReceiptStoragePath", () => {
       isValidReceiptStoragePath("receipts/invoices/pay-1/scan.pdf"),
     ).toBe(false);
     expect(isValidReceiptStoragePath("receipts/payments/scan.pdf")).toBe(false);
+    expect(isValidReceiptStoragePath("receipts/branding/logo.png")).toBe(false);
+    expect(isValidReceiptStoragePath("receipts/branding/seal.jpg")).toBe(false);
   });
 });
 

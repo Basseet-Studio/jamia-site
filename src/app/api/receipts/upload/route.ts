@@ -5,7 +5,9 @@ import {
   MAX_ATTACHMENT_BYTES,
 } from "@/lib/schemas/attachment";
 import {
+  buildReceiptBrandingPath,
   buildReceiptStoragePath,
+  parseReceiptBrandingAsset,
   parseReceiptEntityType,
 } from "@/lib/server/receiptPaths";
 import {
@@ -13,6 +15,8 @@ import {
   jsonError,
   verifyFullAdminRequest,
 } from "@/lib/server/verifyAdmin";
+
+const MAX_BRANDING_BYTES = 1024 * 1024;
 
 export const runtime = "nodejs";
 
@@ -44,31 +48,44 @@ export async function POST(request: Request) {
   }
 
   const file = formData.get("file");
+  const branding = parseReceiptBrandingAsset(formData.get("branding"));
   const entityType = parseReceiptEntityType(formData.get("entityType"));
   const docId = formData.get("docId");
 
   if (!(file instanceof File)) {
     return jsonError(400, "Missing file");
   }
-  if (!entityType) {
-    return jsonError(400, "Invalid entity type");
-  }
-  if (typeof docId !== "string" || !docId.trim()) {
-    return jsonError(400, "Missing document id");
-  }
 
-  if (file.size > MAX_ATTACHMENT_BYTES) {
-    return jsonError(400, "Attachment must be 5 MB or smaller");
-  }
-  if (
-    !ALLOWED_ATTACHMENT_MIME_TYPES.includes(
-      file.type as (typeof ALLOWED_ATTACHMENT_MIME_TYPES)[number],
-    )
-  ) {
-    return jsonError(400, "Attachment must be a PDF or image (JPEG, PNG, WebP)");
-  }
+  let path: string;
+  if (branding) {
+    if (file.size > MAX_BRANDING_BYTES) {
+      return jsonError(400, "PNG must be 1 MB or smaller");
+    }
+    if (file.type !== "image/png") {
+      return jsonError(400, "Seal and QR must be PNG files");
+    }
+    path = buildReceiptBrandingPath(branding);
+  } else {
+    if (!entityType) {
+      return jsonError(400, "Invalid entity type");
+    }
+    if (typeof docId !== "string" || !docId.trim()) {
+      return jsonError(400, "Missing document id");
+    }
 
-  const path = buildReceiptStoragePath(entityType, docId.trim(), file.name);
+    if (file.size > MAX_ATTACHMENT_BYTES) {
+      return jsonError(400, "Attachment must be 5 MB or smaller");
+    }
+    if (
+      !ALLOWED_ATTACHMENT_MIME_TYPES.includes(
+        file.type as (typeof ALLOWED_ATTACHMENT_MIME_TYPES)[number],
+      )
+    ) {
+      return jsonError(400, "Attachment must be a PDF or image (JPEG, PNG, WebP)");
+    }
+
+    path = buildReceiptStoragePath(entityType, docId.trim(), file.name);
+  }
 
   try {
     await put(path, file, {

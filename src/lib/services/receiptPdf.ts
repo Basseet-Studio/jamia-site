@@ -111,6 +111,17 @@ export interface OrgNameImage {
   heightMm: number;
 }
 
+export interface ReceiptStampImage {
+  dataUrl: string;
+  widthMm: number;
+  heightMm: number;
+}
+
+export interface ReceiptStamps {
+  seal?: ReceiptStampImage;
+  qr?: ReceiptStampImage;
+}
+
 const SUMMARY_MONTH_THRESHOLD = 3;
 
 function formatNumber(amount: number): string {
@@ -237,6 +248,14 @@ function formatDate(value: { toDate?: () => Date } | Date | null | undefined): s
   return format(d, "yyyy-MM-dd");
 }
 
+function recordedDate(
+  recorded: { toDate?: () => Date } | Date | null | undefined,
+  fallback: { toDate?: () => Date } | Date | null | undefined,
+): string {
+  const recordedText = formatDate(recorded);
+  return recordedText !== "—" ? recordedText : formatDate(fallback);
+}
+
 function formatMonth(monthKey: string): string {
   if (!/^\d{4}-\d{2}$/.test(monthKey)) return monthKey;
   return format(fromMonthKey(monthKey), "MMM yyyy");
@@ -292,7 +311,8 @@ export function buildReceiptModel(
       ).sort((a, b) => a.month.localeCompare(b.month));
       const total = roundMoney(payments.reduce((s, p) => s + p.amount, 0));
       const particulars: ReceiptParticular[] = [
-        { text: `${ctx.householdName} / ${ctx.familyName}`, amount: null },
+        { text: ctx.familyName, amount: null },
+        { text: ctx.householdName, amount: null },
       ];
       if (payments.length > SUMMARY_MONTH_THRESHOLD) {
         const amounts = payments.map((p) => p.amount);
@@ -300,6 +320,10 @@ export function buildReceiptModel(
         const max = roundMoney(Math.max(...amounts));
         const first = formatMonth(payments[0]!.month);
         const last = formatMonth(payments[payments.length - 1]!.month);
+        const perMonthAmount =
+          min === max
+            ? formatMoney(min)
+            : `${formatNumber(min)} - ${formatMoney(max)}`;
         particulars.push(
           { text: "Amount paid", amount: formatMoney(total) },
           {
@@ -307,11 +331,8 @@ export function buildReceiptModel(
             amount: null,
           },
           {
-            text: "Per month",
-            amount:
-              min === max
-                ? formatMoney(min)
-                : `${formatNumber(min)} - ${formatMoney(max)}`,
+            text: `Per month (${perMonthAmount})`,
+            amount: null,
           },
         );
       } else {
@@ -328,7 +349,7 @@ export function buildReceiptModel(
         address,
         kindLabel,
         serial,
-        date: formatDate(ctx.payment.date),
+        date: recordedDate(ctx.payment.recordedAt, ctx.payment.date),
         particulars,
         total: formatMoney(total),
         totalInWords: amountInWords(total, RECEIPT_CURRENCY),
@@ -342,7 +363,7 @@ export function buildReceiptModel(
         address,
         kindLabel,
         serial,
-        date: formatDate(ctx.contribution.date),
+        date: recordedDate(ctx.contribution.addedAt, ctx.contribution.date),
         particulars: [
           {
             text: ctx.contribution.contributorName,
@@ -362,7 +383,7 @@ export function buildReceiptModel(
         address,
         kindLabel,
         serial,
-        date: formatDate(ctx.expense.date),
+        date: recordedDate(ctx.expense.addedAt, ctx.expense.date),
         particulars: [
           {
             text: `${ctx.expense.name} (${ctx.expense.type}${who}) · ${formatMonth(ctx.expense.month)} · ${status}`,
@@ -377,6 +398,16 @@ export function buildReceiptModel(
   }
 }
 
+const STAMP_MAX_MM = 18;
+
+function fitStamp(stamp: ReceiptStampImage): { w: number; h: number } {
+  const scale =
+    stamp.widthMm > STAMP_MAX_MM || stamp.heightMm > STAMP_MAX_MM
+      ? Math.min(STAMP_MAX_MM / stamp.widthMm, STAMP_MAX_MM / stamp.heightMm)
+      : 1;
+  return { w: stamp.widthMm * scale, h: stamp.heightMm * scale };
+}
+
 export function buildReceiptPdfDoc(
   ctx: ReceiptContext,
   orgNameImage?: OrgNameImage,
@@ -385,6 +416,7 @@ export function buildReceiptPdfDoc(
     titleMl?: string | null;
     address?: string | null;
   },
+  stamps?: ReceiptStamps,
 ) {
   const verbose = isReceiptPdfVerbose();
   const model = buildReceiptModel(ctx, titles);
@@ -413,7 +445,36 @@ export function buildReceiptPdfDoc(
   doc.setLineWidth(0.35);
   doc.rect(left, top, innerW, bottom - top);
 
+  const drawStamps = () => {
+    if (!stamps?.seal && !stamps?.qr) return;
+    if (stamps.seal) {
+      const { w, h } = fitStamp(stamps.seal);
+      doc.addImage(
+        stamps.seal.dataUrl,
+        "PNG",
+        left + 3,
+        bottom - 3 - h,
+        w,
+        h,
+      );
+    }
+    if (stamps.qr) {
+      const { w, h } = fitStamp(stamps.qr);
+      doc.addImage(
+        stamps.qr.dataUrl,
+        "PNG",
+        right - 3 - w,
+        bottom - 3 - h,
+        w,
+        h,
+      );
+    }
+  };
+
   let y = top + 4;
+  doc.setFontSize(9);
+  doc.text(`Date ${model.date}`, right - 4, y, { align: "right" });
+  y += 4;
   if (orgNameImage) {
     const maxW = innerW - 8;
     const scale = orgNameImage.widthMm > maxW ? maxW / orgNameImage.widthMm : 1;
@@ -447,7 +508,8 @@ export function buildReceiptPdfDoc(
   const wordsMaxW = Math.max(8, particularsW - 8 - totalLabelW - wordsGap);
   const words = doc.splitTextToSize(model.totalInWords, wordsMaxW) as string[];
   // Total row (with amount in words) and signature must fit below the last row.
-  const footerH = 26 + (words.length - 1) * lineStep;
+  const stampFooter = stamps?.seal || stamps?.qr ? STAMP_MAX_MM + 4 : 0;
+  const footerH = 26 + stampFooter + (words.length - 1) * lineStep;
 
   const drawTableHeader = (continued: boolean) => {
     doc.setFontSize(10);
@@ -487,6 +549,7 @@ export function buildReceiptPdfDoc(
     const rowH = rowStep + (wrapped.length - 1) * lineStep;
     if (y + rowH + 4 > bottom - footerH) {
       doc.line(colX, bodyTop, colX, bottom);
+      drawStamps();
       doc.addPage("a5", "landscape");
       doc.setLineWidth(0.35);
       doc.rect(left, top, innerW, bottom - top);
@@ -521,6 +584,7 @@ export function buildReceiptPdfDoc(
   doc.text("Signature", left + 4, y);
   y += 8;
   doc.line(left + 4, y, left + 70, y);
+  drawStamps();
 
   const fileName = receiptFileName(model);
   logReceiptPdf("build_done", "ok", { fileName, finalY: y, serial: model.serial });

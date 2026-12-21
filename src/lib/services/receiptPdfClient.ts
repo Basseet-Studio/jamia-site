@@ -7,7 +7,10 @@ import {
   resolveReceiptTitles,
   type OrgNameImage,
   type ReceiptContext,
+  type ReceiptStampImage,
+  type ReceiptStamps,
 } from "@/lib/services/receiptPdf";
+import { fetchReceiptFileBlob } from "@/lib/services/attachments";
 import { getSettings } from "@/lib/services/settings";
 import {
   logReceiptPdf,
@@ -183,6 +186,62 @@ export function prefersNewTabPrint(): boolean {
   return isIOS || isAndroid || isSafari || isFirefox;
 }
 
+const PX_TO_MM = 25.4 / 96;
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Could not read image"));
+    };
+    reader.onerror = () => reject(new Error("Could not read image"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function loadImageSize(
+  dataUrl: string,
+): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () =>
+      resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = () => reject(new Error("Could not load image"));
+    img.src = dataUrl;
+  });
+}
+
+async function loadStampImage(
+  path: string | null | undefined,
+): Promise<ReceiptStampImage | undefined> {
+  if (!path || typeof document === "undefined") return undefined;
+  try {
+    const blob = await fetchReceiptFileBlob(path);
+    const dataUrl = await blobToDataUrl(blob);
+    const size = await loadImageSize(dataUrl);
+    return {
+      dataUrl,
+      widthMm: Math.max(1, size.width * PX_TO_MM),
+      heightMm: Math.max(1, size.height * PX_TO_MM),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+async function loadReceiptStamps(
+  sealPath: string | null | undefined,
+  qrPath: string | null | undefined,
+): Promise<ReceiptStamps | undefined> {
+  const [seal, qr] = await Promise.all([
+    loadStampImage(sealPath),
+    loadStampImage(qrPath),
+  ]);
+  if (!seal && !qr) return undefined;
+  return { seal, qr };
+}
+
 async function buildReceipt(ctx: ReceiptContext) {
   const settings = await getSettings().catch(() => null);
   const titles = resolveReceiptTitles(
@@ -198,7 +257,11 @@ async function buildReceipt(ctx: ReceiptContext) {
     address,
     kindLabel,
   );
-  return buildReceiptPdfDoc(ctx, orgNameImage, { ...titles, address });
+  const stamps = await loadReceiptStamps(
+    settings?.receiptSealPath,
+    settings?.receiptQrPath,
+  );
+  return buildReceiptPdfDoc(ctx, orgNameImage, { ...titles, address }, stamps);
 }
 
 function printViaIframe(url: string): Promise<void> {

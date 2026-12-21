@@ -13,12 +13,19 @@ import {
 import { getDb } from "@/lib/firebase/client";
 import { updateSettingsSchema, type UpdateSettingsInput } from "@/lib/schemas/setting";
 import { RECEIPT_ADDRESS, RECEIPT_TITLE_AR, RECEIPT_TITLE_ML } from "@/lib/brand";
+import { isReceiptBrandingPath } from "@/lib/attachments/receiptPaths";
 import type { Setting } from "@/lib/types";
 
 function titleOrDefault(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim().length > 0
     ? value.trim()
     : fallback;
+}
+
+function optionalPath(value: unknown): string | null {
+  return typeof value === "string" && value.trim().length > 0
+    ? value.trim()
+    : null;
 }
 
 function toSetting(data: Record<string, unknown>): Setting | null {
@@ -36,6 +43,8 @@ function toSetting(data: Record<string, unknown>): Setting | null {
     receiptTitleAr: titleOrDefault(data.receiptTitleAr, RECEIPT_TITLE_AR),
     receiptTitleMl: titleOrDefault(data.receiptTitleMl, RECEIPT_TITLE_ML),
     receiptAddress: titleOrDefault(data.receiptAddress, RECEIPT_ADDRESS),
+    receiptSealPath: optionalPath(data.receiptSealPath),
+    receiptQrPath: optionalPath(data.receiptQrPath),
   };
 }
 
@@ -101,6 +110,15 @@ export async function updateSettings(
   input: UpdateSettingsInput
 ): Promise<void> {
   const parsed = updateSettingsSchema.parse(input);
+  if (
+    parsed.receiptSealPath &&
+    !isReceiptBrandingPath(parsed.receiptSealPath)
+  ) {
+    throw new Error("Invalid receipt seal path");
+  }
+  if (parsed.receiptQrPath && !isReceiptBrandingPath(parsed.receiptQrPath)) {
+    throw new Error("Invalid receipt QR path");
+  }
 
   await runTransaction(getDb(), async (tx) => {
     const ref = doc(getDb(), "settings", "global");
@@ -123,6 +141,14 @@ export async function updateSettings(
       receiptTitleAr: parsed.receiptTitleAr ?? current.receiptTitleAr,
       receiptTitleMl: parsed.receiptTitleMl ?? current.receiptTitleMl,
       receiptAddress: parsed.receiptAddress ?? current.receiptAddress,
+      receiptSealPath:
+        parsed.receiptSealPath !== undefined
+          ? parsed.receiptSealPath
+          : current.receiptSealPath,
+      receiptQrPath:
+        parsed.receiptQrPath !== undefined
+          ? parsed.receiptQrPath
+          : current.receiptQrPath,
       updatedAt: serverTimestamp(),
       updatedBy: uid,
     };

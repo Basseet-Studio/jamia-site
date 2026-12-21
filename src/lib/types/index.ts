@@ -17,6 +17,8 @@ export interface Setting {
   receiptTitleAr: string;
   receiptTitleMl: string;
   receiptAddress: string;
+  receiptSealPath: string | null;
+  receiptQrPath: string | null;
 }
 
 export interface Household {

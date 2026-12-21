@@ -236,15 +236,73 @@ describe("payment receipts covering several months", () => {
     const b = payment({ id: "b", month: "2026-06", receiptNo: 11 });
     const model = buildReceiptModel(paymentCtx(a, [a, b]));
     expect(model.serial).toBe("P-0011");
-    expect(model.particulars.slice(1).map((p) => p.text)).toEqual([
+    expect(model.particulars.slice(2).map((p) => p.text)).toEqual([
       "Jun 2026",
       "Jul 2026",
     ]);
   });
 
+  it("prints family name then household name on separate rows", () => {
+    const p = payment({});
+    expect(buildReceiptModel(paymentCtx(p, [p])).particulars.slice(0, 2)).toEqual([
+      { text: "Fam", amount: null },
+      { text: "HH", amount: null },
+    ]);
+  });
+
   it("prints the local calendar date, not the UTC one", () => {
-    const p = payment({ date: ts(new Date(2026, 5, 17, 1, 0)) });
+    const p = payment({
+      date: ts(new Date(2026, 0, 15, 1, 0)),
+      recordedAt: ts(new Date(2026, 5, 17, 1, 0)),
+    });
     expect(buildReceiptModel(paymentCtx(p, [p])).date).toBe("2026-06-17");
+  });
+
+  it("uses the recorded date when the payment date is a covered month", () => {
+    const p = payment({
+      date: ts(new Date(2026, 0, 10)),
+      recordedAt: ts(new Date(2026, 9, 21)),
+    });
+    expect(buildReceiptModel(paymentCtx(p, [p])).date).toBe("2026-10-21");
+  });
+
+  it("uses the recorded date on contribution and expense receipts too", () => {
+    expect(
+      buildReceiptModel({
+        ...contributionCtx,
+        contribution: {
+          ...contributionCtx.contribution,
+          date: ts(new Date(2026, 0, 10)),
+          addedAt: ts(new Date(2026, 9, 21)),
+        },
+      }).date,
+    ).toBe("2026-10-21");
+    expect(
+      buildReceiptModel({
+        kind: "expense",
+        expense: {
+          id: "exp-1",
+          name: "Water",
+          amount: 80,
+          date: ts(new Date(2026, 0, 10)),
+          month: "2026-01",
+          note: null,
+          isRecurring: false,
+          recurringId: null,
+          withdrawn: true,
+          withdrawnAt: ts(new Date(2026, 0, 11)),
+          withdrawnBy: "u",
+          addedAt: ts(new Date(2026, 9, 21)),
+          addedBy: "u",
+          type: "mosque",
+          householdId: null,
+          familyId: null,
+          mosqueSubCategory: "other",
+          receiptNo: 7,
+        },
+        currency: "AED",
+      }).date,
+    ).toBe("2026-10-21");
   });
 
   it("rounds float totals to two decimals", () => {
@@ -266,10 +324,10 @@ describe("payment receipts covering several months", () => {
     );
     const ctx = paymentCtx(months[0]!, months);
     const model = buildReceiptModel(ctx);
-    expect(model.particulars.slice(1)).toEqual([
+    expect(model.particulars.slice(2)).toEqual([
       { text: "Amount paid", amount: "6,000.00 INR" },
       { text: "Months covered: 12 (Jan 2026 - Dec 2026)", amount: null },
-      { text: "Per month", amount: "500.00 INR" },
+      { text: "Per month (500.00 INR)", amount: null },
     ]);
     expect(model.total).toBe("6,000.00 INR");
     expect(model.totalInWords).toBe("Six Thousand Rupees Only");
@@ -287,7 +345,7 @@ describe("payment receipts covering several months", () => {
       payment({ id: `m${i}`, month, amount: 500 }),
     );
     const model = buildReceiptModel(paymentCtx(months[0]!, months));
-    expect(model.particulars.slice(1)).toEqual([
+    expect(model.particulars.slice(2)).toEqual([
       { text: "Jan 2026", amount: "500.00 INR" },
       { text: "Feb 2026", amount: "500.00 INR" },
       { text: "Mar 2026", amount: "500.00 INR" },
@@ -301,14 +359,39 @@ describe("payment receipts covering several months", () => {
     );
     const ctx = paymentCtx(months[0]!, months);
     const model = buildReceiptModel(ctx);
-    expect(model.particulars[3]).toEqual({
-      text: "Per month",
-      amount: "1,000.00 - 2,000.00 INR",
+    expect(model.particulars[4]).toEqual({
+      text: "Per month (1,000.00 - 2,000.00 INR)",
+      amount: null,
     });
     expect(model.total).toBe("5,500.00 INR");
     const { doc } = buildReceiptPdfDoc(ctx);
     doc.setFontSize(9);
-    expect(doc.getTextWidth("1,000.00 - 2,000.00 INR")).toBeLessThan(38 - 4);
+    expect(doc.getTextWidth("Per month (1,000.00 - 2,000.00 INR)")).toBeLessThan(
+      210 - 16 - 38 - 8,
+    );
+  });
+
+  it("keeps a 12-month receipt on one page when seal and QR are present", () => {
+    const months = Array.from({ length: 12 }, (_, i) =>
+      payment({
+        id: `m${i}`,
+        month: `2026-${String(i + 1).padStart(2, "0")}`,
+        amount: 500,
+        receiptNo: 40,
+      }),
+    );
+    const png =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const { doc } = buildReceiptPdfDoc(
+      paymentCtx(months[0]!, months),
+      undefined,
+      undefined,
+      {
+        seal: { dataUrl: png, widthMm: 18, heightMm: 18 },
+        qr: { dataUrl: png, widthMm: 18, heightMm: 18 },
+      },
+    );
+    expect(doc.getNumberOfPages()).toBe(1);
   });
 });
 

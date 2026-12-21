@@ -6,6 +6,7 @@ import {
 } from "@/lib/schemas/attachment";
 import {
   buildReceiptStoragePath,
+  type ReceiptBrandingAsset,
   type ReceiptEntityType,
 } from "@/lib/attachments/receiptPaths";
 
@@ -67,6 +68,54 @@ export async function uploadReceiptAttachment(
   }
 
   return (await res.json()) as AttachmentInput;
+}
+
+const MAX_BRANDING_BYTES = 1024 * 1024;
+
+export function validateBrandingPng(file: File): void {
+  if (file.size > MAX_BRANDING_BYTES) {
+    throw new Error("PNG must be 1 MB or smaller");
+  }
+  if (file.type !== "image/png") {
+    throw new Error("Seal and QR must be PNG files");
+  }
+}
+
+export async function uploadReceiptBranding(
+  asset: ReceiptBrandingAsset,
+  file: File,
+): Promise<string> {
+  validateBrandingPng(file);
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("branding", asset);
+
+  const res = await fetch("/api/receipts/upload", {
+    method: "POST",
+    headers: await authHeaders(),
+    body: formData,
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseApiError(res));
+  }
+
+  const body = (await res.json()) as { path: string };
+  return body.path;
+}
+
+export async function fetchReceiptFileBlob(path: string): Promise<Blob> {
+  const params = new URLSearchParams({ path, raw: "1" });
+  const res = await fetch(`/api/receipts/download?${params}`, {
+    headers: await authHeaders(),
+  });
+
+  if (!res.ok) {
+    throw new Error(await parseApiError(res));
+  }
+
+  return res.blob();
 }
 
 export async function getAttachmentDownloadUrl(path: string): Promise<string> {

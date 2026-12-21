@@ -1,4 +1,4 @@
-import { head } from "@vercel/blob";
+import { get, head } from "@vercel/blob";
 import { getReceiptBlobToken } from "@/lib/firebase/admin";
 import { isValidReceiptStoragePath } from "@/lib/server/receiptPaths";
 import {
@@ -29,12 +29,25 @@ export async function GET(request: Request) {
     );
   }
 
-  const path = new URL(request.url).searchParams.get("path");
+  const url = new URL(request.url);
+  const path = url.searchParams.get("path");
   if (!path || !isValidReceiptStoragePath(path)) {
     return jsonError(400, "Invalid path");
   }
 
   try {
+    if (url.searchParams.get("raw") === "1") {
+      const result = await get(path, { access: "private", token: blobToken });
+      if (!result || result.statusCode !== 200 || !result.stream) {
+        return jsonError(404, "Receipt not found");
+      }
+      return new Response(result.stream, {
+        headers: {
+          "Content-Type": result.blob.contentType ?? "application/octet-stream",
+          "Cache-Control": "private, max-age=60",
+        },
+      });
+    }
     const metadata = await head(path, { token: blobToken });
     return Response.json({ url: metadata.downloadUrl });
   } catch (err) {

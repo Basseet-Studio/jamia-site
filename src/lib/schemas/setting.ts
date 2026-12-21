@@ -18,6 +18,8 @@ export const updateSettingsSchema = z.object({
   receiptTitleAr: receiptTitle.optional(),
   receiptTitleMl: receiptTitle.optional(),
   receiptAddress: receiptTitle.optional(),
+  receiptSealPath: z.string().min(1).nullable().optional(),
+  receiptQrPath: z.string().min(1).nullable().optional(),
 });
 
 export type SettingInput = z.infer<typeof settingSchema>;
