@@ -125,18 +125,29 @@ export function subscribeExpenses(
   month: string | "all",
   callback: (e: Expense[]) => void,
   filter?: ExpenseFilter,
+  onError?: (error: FirestoreError) => void,
 ): Unsubscribe {
   const base =
     month === "all"
       ? collection(getDb(), "expenses")
       : query(collection(getDb(), "expenses"), where("month", "==", month));
   const ref = applyFilter(base, filter);
-  return onSnapshot(ref as ReturnType<typeof query>, (snap) =>
-    callback(
-      snap.docs.map((d) =>
-        toExpense(d.id, d.data() as Record<string, unknown>),
+  return onSnapshot(
+    ref as ReturnType<typeof query>,
+    (snap) =>
+      callback(
+        snap.docs.map((d) =>
+          toExpense(d.id, d.data() as Record<string, unknown>),
+        ),
       ),
-    ),
+    (error: FirestoreError) => {
+      console.error("[jamia:expense] expenses listener failed", {
+        month,
+        code: error.code,
+        message: error.message,
+      });
+      onError?.(error);
+    },
   );
 }
 

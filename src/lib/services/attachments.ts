@@ -76,7 +76,8 @@ export function validateBrandingPng(file: File): void {
   if (file.size > MAX_BRANDING_BYTES) {
     throw new Error("PNG must be 1 MB or smaller");
   }
-  if (file.type !== "image/png") {
+  const pngByName = file.name.toLowerCase().endsWith(".png");
+  if (file.type !== "image/png" && !(file.type === "" && pngByName)) {
     throw new Error("Seal and QR must be PNG files");
   }
 }
@@ -106,7 +107,11 @@ export async function uploadReceiptBranding(
 }
 
 export async function fetchReceiptFileBlob(path: string): Promise<Blob> {
-  const params = new URLSearchParams({ path, raw: "1" });
+  const params = new URLSearchParams({
+    path,
+    raw: "1",
+    t: String(Date.now()),
+  });
   const res = await fetch(`/api/receipts/download?${params}`, {
     headers: await authHeaders(),
   });

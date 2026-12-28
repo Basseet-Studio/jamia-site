@@ -11,6 +11,7 @@ import {
   type ReceiptStamps,
 } from "@/lib/services/receiptPdf";
 import { fetchReceiptFileBlob } from "@/lib/services/attachments";
+import { buildReceiptBrandingPath } from "@/lib/attachments/receiptPaths";
 import { getSettings } from "@/lib/services/settings";
 import {
   logReceiptPdf,
@@ -214,6 +215,7 @@ function loadImageSize(
 
 async function loadStampImage(
   path: string | null | undefined,
+  label: string,
 ): Promise<ReceiptStampImage | undefined> {
   if (!path || typeof document === "undefined") return undefined;
   try {
@@ -225,8 +227,23 @@ async function loadStampImage(
       widthMm: Math.max(1, size.width * PX_TO_MM),
       heightMm: Math.max(1, size.height * PX_TO_MM),
     };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Could not load image";
+    throw new Error(`Could not load receipt ${label}: ${message}`);
+  }
+}
+
+async function resolveStampPath(
+  stored: string | null | undefined,
+  asset: "seal" | "qr",
+): Promise<string | null> {
+  if (stored) return stored;
+  const fallback = buildReceiptBrandingPath(asset);
+  try {
+    await fetchReceiptFileBlob(fallback);
+    return fallback;
   } catch {
-    return undefined;
+    return null;
   }
 }
 
@@ -234,9 +251,13 @@ async function loadReceiptStamps(
   sealPath: string | null | undefined,
   qrPath: string | null | undefined,
 ): Promise<ReceiptStamps | undefined> {
+  const [resolvedSeal, resolvedQr] = await Promise.all([
+    resolveStampPath(sealPath, "seal"),
+    resolveStampPath(qrPath, "qr"),
+  ]);
   const [seal, qr] = await Promise.all([
-    loadStampImage(sealPath),
-    loadStampImage(qrPath),
+    loadStampImage(resolvedSeal, "seal"),
+    loadStampImage(resolvedQr, "QR"),
   ]);
   if (!seal && !qr) return undefined;
   return { seal, qr };

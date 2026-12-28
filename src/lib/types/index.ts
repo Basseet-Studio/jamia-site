@@ -186,6 +186,35 @@ export interface RecurringTemplateWithStatus extends RecurringTemplate {
 // Hierarchy: household -> family -> members. History is stored on the family.
 // ============================================================================
 
+export interface DeathRecord {
+  id: string;
+  name: string;
+  householdId: string | null;
+  houseName: string;
+  parentName: string;
+  age: number | null;
+  dateOfDeath: string;
+  placeOfDeath: string;
+  createdAt: Timestamp;
+  createdBy: string;
+  updatedAt: Timestamp | null;
+  updatedBy: string | null;
+}
+
+export interface BirthRecord {
+  id: string;
+  name: string;
+  householdId: string | null;
+  houseName: string;
+  parentName: string;
+  dateOfBirth: string;
+  placeOfBirth: string;
+  createdAt: Timestamp;
+  createdBy: string;
+  updatedAt: Timestamp | null;
+  updatedBy: string | null;
+}
+
 export interface FamilyMemberHistory {
   id: string;
   householdId: string;

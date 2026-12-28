@@ -40,6 +40,7 @@ import { listFamilies, listMemberHistory } from "@/lib/services/families";
 import { listAllHouseholds } from "@/lib/services/households";
 import { listPayments } from "@/lib/services/payments";
 import { listRecurringTemplates } from "@/lib/services/recurring";
+import { listBirthRecords, listDeathRecords } from "@/lib/services/registries";
 import { getSettingsDump } from "@/lib/services/settings";
 import {
   assignMissingReceiptNumbers,
@@ -55,6 +56,8 @@ import type {
   Household,
   Payment,
   RecurringTemplate,
+  BirthRecord,
+  DeathRecord,
 } from "@/lib/types";
 
 export const DUMP_FORMAT = "jamia-dump" as const;
@@ -219,6 +222,39 @@ function expenseRow(e: Expense) {
   };
 }
 
+function deathRow(r: DeathRecord) {
+  return {
+    id: r.id,
+    name: r.name,
+    householdId: r.householdId,
+    houseName: r.houseName,
+    parentName: r.parentName,
+    age: r.age,
+    dateOfDeath: r.dateOfDeath,
+    placeOfDeath: r.placeOfDeath,
+    createdAt: toIsoRequired(r.createdAt, `deathRecords.${r.id}.createdAt`),
+    createdBy: r.createdBy,
+    updatedAt: toIso(r.updatedAt),
+    updatedBy: r.updatedBy,
+  };
+}
+
+function birthRow(r: BirthRecord) {
+  return {
+    id: r.id,
+    name: r.name,
+    householdId: r.householdId,
+    houseName: r.houseName,
+    parentName: r.parentName,
+    dateOfBirth: r.dateOfBirth,
+    placeOfBirth: r.placeOfBirth,
+    createdAt: toIsoRequired(r.createdAt, `birthRecords.${r.id}.createdAt`),
+    createdBy: r.createdBy,
+    updatedAt: toIso(r.updatedAt),
+    updatedBy: r.updatedBy,
+  };
+}
+
 function templateRow(t: RecurringTemplate) {
   return {
     id: t.id,
@@ -361,6 +397,8 @@ export async function buildDump(now = new Date()): Promise<JamiaDumpV1> {
     expenses,
     templates,
     contributions,
+    deathRecords,
+    birthRecords,
   ] = await Promise.all([
     getSettingsDump(),
     listAdmins(),
@@ -369,6 +407,8 @@ export async function buildDump(now = new Date()): Promise<JamiaDumpV1> {
     listExpenses("all"),
     listRecurringTemplates(false),
     listContributions(),
+    listDeathRecords(),
+    listBirthRecords(),
   ]);
   if (!settings) {
     throw new DumpExportError("settings/global missing");
@@ -467,6 +507,8 @@ export async function buildDump(now = new Date()): Promise<JamiaDumpV1> {
     expenses: numberedExpenses.map(expenseRow),
     recurringTemplates: templates.map(templateRow),
     attachments,
+    deathRecords: deathRecords.map(deathRow),
+    birthRecords: birthRecords.map(birthRow),
   };
 
   return parseJamiaDump(dump, { requireStaff: false });
@@ -496,6 +538,8 @@ export async function exportDump(now = new Date()): Promise<DumpExportResult> {
       expenses: dump.expenses.length,
       recurringTemplates: dump.recurringTemplates.length,
       attachments: dump.attachments.length,
+      deathRecords: dump.deathRecords?.length ?? 0,
+      birthRecords: dump.birthRecords?.length ?? 0,
     },
   };
 }
@@ -641,6 +685,8 @@ function dumpCounts(dump: JamiaDumpV1): Record<string, number> {
     expenses: dump.expenses.length,
     recurringTemplates: dump.recurringTemplates.length,
     attachments: dump.attachments.length,
+    deathRecords: dump.deathRecords?.length ?? 0,
+    birthRecords: dump.birthRecords?.length ?? 0,
   };
 }
 
@@ -858,6 +904,47 @@ export function planDumpSetOps(dump: JamiaDumpV1): ImportOp[] {
       },
     });
   }
+  for (const r of dump.deathRecords ?? []) {
+    financial.push({
+      phase: "financial",
+      kind: "set",
+      collection: "deathRecords",
+      path: ["deathRecords", r.id],
+      data: {
+        name: r.name,
+        householdId: r.householdId,
+        houseName: r.houseName,
+        parentName: r.parentName,
+        age: r.age,
+        dateOfDeath: r.dateOfDeath,
+        placeOfDeath: r.placeOfDeath,
+        createdAt: tsRequired(r.createdAt),
+        createdBy: r.createdBy,
+        updatedAt: ts(r.updatedAt),
+        updatedBy: r.updatedBy,
+      },
+    });
+  }
+  for (const r of dump.birthRecords ?? []) {
+    financial.push({
+      phase: "financial",
+      kind: "set",
+      collection: "birthRecords",
+      path: ["birthRecords", r.id],
+      data: {
+        name: r.name,
+        householdId: r.householdId,
+        houseName: r.houseName,
+        parentName: r.parentName,
+        dateOfBirth: r.dateOfBirth,
+        placeOfBirth: r.placeOfBirth,
+        createdAt: tsRequired(r.createdAt),
+        createdBy: r.createdBy,
+        updatedAt: ts(r.updatedAt),
+        updatedBy: r.updatedBy,
+      },
+    });
+  }
 
   const staff: ImportOp[] = [];
   for (const s of dump.staff) {
@@ -901,6 +988,8 @@ export function planExtraDeletes(
     contributions: { id: string }[];
     expenses: { id: string }[];
     templates: { id: string }[];
+    deathRecords: { id: string }[];
+    birthRecords: { id: string }[];
     staff: { uid: string }[];
     admins: { uid: string }[];
   },
@@ -912,6 +1001,8 @@ export function planExtraDeletes(
   const contrib = new Set(dump.contributions.map((c) => c.id));
   const exp = new Set(dump.expenses.map((e) => e.id));
   const tmpl = new Set(dump.recurringTemplates.map((t) => t.id));
+  const deathIds = new Set((dump.deathRecords ?? []).map((r) => r.id));
+  const birthIds = new Set((dump.birthRecords ?? []).map((r) => r.id));
   const staffIds = new Set(dump.staff.map((s) => s.id));
   const adminIds = new Set(dump.admins.map((a) => a.id));
 
@@ -993,6 +1084,24 @@ export function planExtraDeletes(
       path: ["recurringExpenses", t.id],
     });
   }
+  for (const r of existing.deathRecords) {
+    if (deathIds.has(r.id)) continue;
+    financial.push({
+      phase: "financial",
+      kind: "delete",
+      collection: "deathRecords",
+      path: ["deathRecords", r.id],
+    });
+  }
+  for (const r of existing.birthRecords) {
+    if (birthIds.has(r.id)) continue;
+    financial.push({
+      phase: "financial",
+      kind: "delete",
+      collection: "birthRecords",
+      path: ["birthRecords", r.id],
+    });
+  }
 
   const staff: ImportOp[] = [];
   for (const s of existing.staff) {
@@ -1065,15 +1174,25 @@ function base64ToFile(b64: string, fileName: string, mimeType: string): File {
 async function listExistingForDelete(): Promise<
   Parameters<typeof planExtraDeletes>[1]
 > {
-  const [households, expenses, templates, contributions, staff, admins] =
-    await Promise.all([
-      listAllHouseholds(),
-      listExpenses("all"),
-      listRecurringTemplates(false),
-      listContributions(),
-      listAdmins(),
-      listLegacyAdmins(),
-    ]);
+  const [
+    households,
+    expenses,
+    templates,
+    contributions,
+    deathRecords,
+    birthRecords,
+    staff,
+    admins,
+  ] = await Promise.all([
+    listAllHouseholds(),
+    listExpenses("all"),
+    listRecurringTemplates(false),
+    listContributions(),
+    listDeathRecords(),
+    listBirthRecords(),
+    listAdmins(),
+    listLegacyAdmins(),
+  ]);
   const families = (
     await Promise.all(households.map((h) => listFamilies(h.id)))
   ).flat();
@@ -1093,6 +1212,8 @@ async function listExistingForDelete(): Promise<
     contributions,
     expenses,
     templates,
+    deathRecords,
+    birthRecords,
     staff,
     admins,
   };

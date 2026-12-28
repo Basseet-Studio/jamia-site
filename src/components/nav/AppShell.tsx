@@ -24,6 +24,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ? [
         { href: "/dashboard", labelKey: "nav.dashboard" },
         { href: "/households", labelKey: "nav.households" },
+        { href: "/death-registry", labelKey: "nav.deathRegistry" },
+        { href: "/birth-registry", labelKey: "nav.birthRegistry" },
         { href: "/contributions", labelKey: "nav.contributions" },
         { href: "/expenses", labelKey: "nav.expenses" },
         { href: "/recurring", labelKey: "nav.recurring" },
@@ -38,14 +40,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (isFullAdmin) return;
     if (
       pathname?.startsWith("/settings") ||
-      pathname?.startsWith("/debug")
+      pathname?.startsWith("/debug") ||
+      pathname?.startsWith("/death-registry") ||
+      pathname?.startsWith("/birth-registry")
     ) {
       router.replace("/households");
     }
   }, [isFullAdmin, pathname, router]);
 
   // Household detail family rows need more horizontal room for action buttons.
-  const wideContent = pathname?.startsWith("/households") ?? false;
+  const wideContent =
+    (pathname?.startsWith("/households") ||
+      pathname?.startsWith("/death-registry") ||
+      pathname?.startsWith("/birth-registry")) ??
+    false;
   const contentMaxWidth = wideContent ? "max-w-screen-2xl" : "max-w-6xl";
 
   return (

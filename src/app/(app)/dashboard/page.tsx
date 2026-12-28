@@ -19,10 +19,20 @@ import { usePermissions } from "@/lib/hooks/usePermissions";
 export default function DashboardPage() {
   const t = useT();
   const { canExport, canFinancial } = usePermissions();
-  const month = currentMonthKey();
+  const [month, setMonth] = useState(currentMonthKey);
   const [refreshKey, setRefreshKey] = useState(0);
   const [rows, setRows] = useState<HouseholdSummary[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const tick = () => {
+      const next = currentMonthKey();
+      setMonth((prev) => (prev === next ? prev : next));
+    };
+    tick();
+    const id = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     setLoading(true);

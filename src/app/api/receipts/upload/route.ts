@@ -1,5 +1,6 @@
 import { put } from "@vercel/blob";
-import { getReceiptBlobToken } from "@/lib/firebase/admin";
+import { FieldValue } from "firebase-admin/firestore";
+import { getAdminDb, getReceiptBlobToken } from "@/lib/firebase/admin";
 import {
   ALLOWED_ATTACHMENT_MIME_TYPES,
   MAX_ATTACHMENT_BYTES,
@@ -21,8 +22,9 @@ const MAX_BRANDING_BYTES = 1024 * 1024;
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
+  let uid: string;
   try {
-    await verifyFullAdminRequest(request);
+    ({ uid } = await verifyFullAdminRequest(request));
   } catch (err) {
     if (err instanceof AuthError) {
       return jsonError(err.status, err.message);
@@ -61,7 +63,8 @@ export async function POST(request: Request) {
     if (file.size > MAX_BRANDING_BYTES) {
       return jsonError(400, "PNG must be 1 MB or smaller");
     }
-    if (file.type !== "image/png") {
+    const pngByName = file.name.toLowerCase().endsWith(".png");
+    if (file.type !== "image/png" && !(file.type === "" && pngByName)) {
       return jsonError(400, "Seal and QR must be PNG files");
     }
     path = buildReceiptBrandingPath(branding);
@@ -90,8 +93,9 @@ export async function POST(request: Request) {
   try {
     await put(path, file, {
       access: "private",
-      contentType: file.type,
+      contentType: file.type || "image/png",
       addRandomSuffix: false,
+      allowOverwrite: Boolean(branding),
       token: blobToken,
     });
   } catch (err) {
@@ -100,9 +104,25 @@ export async function POST(request: Request) {
     return jsonError(500, message);
   }
 
+  if (branding) {
+    try {
+      await getAdminDb()
+        .doc("settings/global")
+        .update({
+          [branding === "seal" ? "receiptSealPath" : "receiptQrPath"]: path,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: uid,
+        });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not save branding path";
+      return jsonError(500, message);
+    }
+  }
+
   return Response.json({
     path,
     fileName: file.name,
-    mimeType: file.type,
+    mimeType: file.type || "image/png",
   });
 }

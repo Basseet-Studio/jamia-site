@@ -25,6 +25,8 @@
   "nav": {
     "dashboard": "Dashboard",
     "households": "Members",
+    "deathRegistry": "Death registry",
+    "birthRegistry": "Birth registry",
     "contributions": "Sambhaavana",
     "expenses": "Chelavakal",
     "recurring": "Recurring",
@@ -409,6 +411,7 @@
     "moneyOnHand": "Money on hand",
     "moneyOnHandHelper": "Opening balance + all Varisankya − all withdrawn Chelavakal (all time).",
     "thisMonth": "This month",
+    "thisMonthChelavakal": "This month Chelavakal",
     "thisMonthHelper": "All-time added: {added} · withdrawn: {withdrawn}",
     "added": "Added",
     "withdrawn": "Withdrawn",
@@ -417,5 +420,27 @@
   "months": {
     "prev": "Previous month",
     "next": "Next month"
+  },
+  "registry": {
+    "deathHeading": "Death registry",
+    "birthHeading": "Birth registry",
+    "search": "Search registry…",
+    "addRow": "Add row",
+    "editRow": "Edit row",
+    "empty": "No rows yet.",
+    "name": "Name",
+    "houseName": "House Name",
+    "parentName": "Father / mother name",
+    "age": "Age",
+    "dateOfDeath": "Date of Death",
+    "placeOfDeath": "Place of Death",
+    "dateOfBirth": "Date of Birth",
+    "placeOfBirth": "Place of Birth",
+    "houseSearch": "Search members / house name",
+    "leaveHouseBlank": "Leave house blank",
+    "dialogHelp": "House Name is the top-level Member. Name is the person. Other fields are typed by hand.",
+    "unknownHouse": "No member named \"{name}\" exists. Fix the spelling, pick a member from the list, or create the member in the system.",
+    "fixSpelling": "Fix spelling",
+    "createMember": "Create member"
   }
 }

@@ -26,6 +26,8 @@ describe("dumpDb import order", () => {
       contributions: [],
       expenses: [],
       templates: [],
+      deathRecords: [],
+      birthRecords: [],
       staff: [],
       admins: [],
     });

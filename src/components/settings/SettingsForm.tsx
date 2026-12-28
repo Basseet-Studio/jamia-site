@@ -21,7 +21,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OpeningBalanceWarning } from "@/components/settings/OpeningBalanceWarning";
 import { useT } from "@/lib/i18n";
 import { RECEIPT_ADDRESS, RECEIPT_TITLE_AR, RECEIPT_TITLE_ML } from "@/lib/brand";
-import type { ReceiptBrandingAsset } from "@/lib/attachments/receiptPaths";
+import {
+  buildReceiptBrandingPath,
+  type ReceiptBrandingAsset,
+} from "@/lib/attachments/receiptPaths";
 import type { Setting } from "@/lib/types";
 
 export function SettingsForm() {
@@ -226,13 +229,33 @@ function ReceiptBrandingField({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const recoveredRef = useRef(false);
 
   useEffect(() => {
     let revoked: string | null = null;
     let cancelled = false;
     if (!path) {
       setPreviewUrl(null);
-      return;
+      if (!uid || recoveredRef.current) return;
+      recoveredRef.current = true;
+      const fallback = buildReceiptBrandingPath(asset);
+      void fetchReceiptFileBlob(fallback)
+        .then(async (blob) => {
+          if (cancelled) return;
+          const url = URL.createObjectURL(blob);
+          revoked = url;
+          setPreviewUrl(url);
+          await updateSettings(uid, {
+            [asset === "seal" ? "receiptSealPath" : "receiptQrPath"]: fallback,
+          });
+        })
+        .catch(() => {
+          if (!cancelled) setPreviewUrl(null);
+        });
+      return () => {
+        cancelled = true;
+        if (revoked) URL.revokeObjectURL(revoked);
+      };
     }
     void fetchReceiptFileBlob(path)
       .then((blob) => {
@@ -240,15 +263,19 @@ function ReceiptBrandingField({
         const url = URL.createObjectURL(blob);
         revoked = url;
         setPreviewUrl(url);
+        setError(null);
       })
-      .catch(() => {
-        if (!cancelled) setPreviewUrl(null);
+      .catch((e) => {
+        if (!cancelled) {
+          setPreviewUrl(null);
+          setError((e as Error).message);
+        }
       });
     return () => {
       cancelled = true;
       if (revoked) URL.revokeObjectURL(revoked);
     };
-  }, [path]);
+  }, [path, asset, uid]);
 
   async function onPick(file: File | null) {
     if (!file || !uid) return;
@@ -259,6 +286,8 @@ function ReceiptBrandingField({
       setError((e as Error).message);
       return;
     }
+    const localUrl = URL.createObjectURL(file);
+    setPreviewUrl(localUrl);
     setBusy(true);
     try {
       const nextPath = await uploadReceiptBranding(asset, file);
@@ -268,20 +297,23 @@ function ReceiptBrandingField({
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      URL.revokeObjectURL(localUrl);
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
 
   async function onRemove() {
-    if (!uid || !path) return;
+    if (!uid) return;
+    const storedPath = path ?? buildReceiptBrandingPath(asset);
     setError(null);
     setBusy(true);
     try {
       await updateSettings(uid, {
         [asset === "seal" ? "receiptSealPath" : "receiptQrPath"]: null,
       });
-      await deleteReceiptAttachment(path).catch(() => undefined);
+      await deleteReceiptAttachment(storedPath).catch(() => undefined);
+      setPreviewUrl(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -300,7 +332,7 @@ function ReceiptBrandingField({
         <img
           src={previewUrl}
           alt={label}
-          className="h-20 w-20 rounded border object-contain"
+          className="h-32 w-32 rounded border bg-muted object-contain p-1"
         />
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
@@ -321,9 +353,9 @@ function ReceiptBrandingField({
           disabled={busy || !uid}
           onClick={() => inputRef.current?.click()}
         >
-          {path ? t("settings.replacePng") : t("settings.uploadPng")}
+          {path || previewUrl ? t("settings.replacePng") : t("settings.uploadPng")}
         </Button>
-        {path ? (
+        {path || previewUrl ? (
           <Button
             type="button"
             variant="ghost"

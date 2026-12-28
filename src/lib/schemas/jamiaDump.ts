@@ -209,6 +209,39 @@ const attachment = z
   })
   .strict();
 
+const deathRecord = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1).max(80),
+    householdId: z.union([z.string().min(1), z.null()]),
+    houseName: z.string().max(80),
+    parentName: z.string().max(120),
+    age: z.union([z.number().int().min(0).max(150), z.null()]),
+    dateOfDeath: z.string(),
+    placeOfDeath: z.string().max(120),
+    createdAt: iso,
+    createdBy: z.string(),
+    updatedAt: isoNull,
+    updatedBy: z.union([z.string(), z.null()]),
+  })
+  .strict();
+
+const birthRecord = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1).max(80),
+    householdId: z.union([z.string().min(1), z.null()]),
+    houseName: z.string().max(80),
+    parentName: z.string().max(120),
+    dateOfBirth: z.string(),
+    placeOfBirth: z.string().max(120),
+    createdAt: iso,
+    createdBy: z.string(),
+    updatedAt: isoNull,
+    updatedBy: z.union([z.string(), z.null()]),
+  })
+  .strict();
+
 export const jamiaDumpV1Schema = z
   .object({
     format: z.literal("jamia-dump"),
@@ -226,6 +259,8 @@ export const jamiaDumpV1Schema = z
     expenses: z.array(expense),
     recurringTemplates: z.array(recurringTemplate),
     attachments: z.array(attachment),
+    deathRecords: z.array(deathRecord).optional(),
+    birthRecords: z.array(birthRecord).optional(),
   })
   .strict();
 
