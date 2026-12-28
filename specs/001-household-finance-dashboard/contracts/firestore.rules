@@ -70,6 +70,14 @@ service cloud.firestore {
         );
     }
 
+    function validReceiptNoBackfill() {
+      return canWriteFinancial()
+        && !('receiptNo' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receiptNo'])
+        && request.resource.data.receiptNo is int
+        && request.resource.data.receiptNo > 0;
+    }
+
     function validStaffCreateShape() {
       return request.resource.data.keys().hasAll([
           'email', 'displayName', 'role'
@@ -248,7 +256,7 @@ service cloud.firestore {
                       )
                       && validOptionalAttachment();
 
-          allow update: if false;
+          allow update: if validReceiptNoBackfill();
           allow delete: if canDeleteData();
         }
 
@@ -288,7 +296,7 @@ service cloud.firestore {
         && request.resource.data.date is timestamp
         && validOptionalAttachment();
 
-      allow update: if false;
+      allow update: if validReceiptNoBackfill();
       allow delete: if canDeleteData();
     }
 
@@ -371,6 +379,8 @@ service cloud.firestore {
         && resource.data.get('attachmentPath', null) == null
         && validOptionalAttachment();
 
+      allow update: if validReceiptNoBackfill();
+
       allow delete: if canDeleteData();
     }
 
@@ -409,6 +419,72 @@ service cloud.firestore {
         );
 
       allow delete: if canDeleteData();
+    }
+
+    function validRegistryHouse() {
+      return request.resource.data.householdId == null
+        || request.resource.data.householdId is string;
+    }
+
+    function validDeathRecord() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && validRegistryHouse()
+        && request.resource.data.houseName is string
+        && request.resource.data.parentName is string
+        && (request.resource.data.age == null
+          || (request.resource.data.age is number
+            && request.resource.data.age >= 0))
+        && request.resource.data.dateOfDeath is string
+        && request.resource.data.placeOfDeath is string;
+    }
+
+    function validBirthRecord() {
+      return request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 80
+        && validRegistryHouse()
+        && request.resource.data.houseName is string
+        && request.resource.data.parentName is string
+        && request.resource.data.dateOfBirth is string
+        && request.resource.data.placeOfBirth is string;
+    }
+
+    match /deathRecords/{recordId} {
+      allow read: if isAdmin();
+      allow create: if isFullAdmin()
+        && validDeathRecord()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isFullAdmin()
+        && validDeathRecord()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if canDeleteData();
+    }
+
+    match /birthRecords/{recordId} {
+      allow read: if isAdmin();
+      allow create: if isFullAdmin()
+        && validBirthRecord()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isFullAdmin()
+        && validBirthRecord()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if canDeleteData();
+    }
+
+    // ---- payments collection-group reads (e.g. reset books) ----
+
+    match /{path=**}/payments/{paymentId} {
+      allow read: if isAdmin();
     }
 
     // Default: deny everything else.

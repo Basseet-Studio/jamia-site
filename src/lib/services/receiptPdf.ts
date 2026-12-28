@@ -398,12 +398,16 @@ export function buildReceiptModel(
   }
 }
 
-const STAMP_MAX_MM = 18;
+const QR_MAX_MM = 18;
+const SEAL_MAX_MM = QR_MAX_MM * 1.25;
 
-function fitStamp(stamp: ReceiptStampImage): { w: number; h: number } {
+function fitStamp(
+  stamp: ReceiptStampImage,
+  maxMm: number,
+): { w: number; h: number } {
   const scale =
-    stamp.widthMm > STAMP_MAX_MM || stamp.heightMm > STAMP_MAX_MM
-      ? Math.min(STAMP_MAX_MM / stamp.widthMm, STAMP_MAX_MM / stamp.heightMm)
+    stamp.widthMm > maxMm || stamp.heightMm > maxMm
+      ? Math.min(maxMm / stamp.widthMm, maxMm / stamp.heightMm)
       : 1;
   return { w: stamp.widthMm * scale, h: stamp.heightMm * scale };
 }
@@ -448,7 +452,7 @@ export function buildReceiptPdfDoc(
   const drawStamps = () => {
     if (!stamps?.seal && !stamps?.qr) return;
     if (stamps.seal) {
-      const { w, h } = fitStamp(stamps.seal);
+      const { w, h } = fitStamp(stamps.seal, SEAL_MAX_MM);
       doc.addImage(
         stamps.seal.dataUrl,
         "PNG",
@@ -459,7 +463,7 @@ export function buildReceiptPdfDoc(
       );
     }
     if (stamps.qr) {
-      const { w, h } = fitStamp(stamps.qr);
+      const { w, h } = fitStamp(stamps.qr, QR_MAX_MM);
       doc.addImage(
         stamps.qr.dataUrl,
         "PNG",
@@ -505,7 +509,11 @@ export function buildReceiptPdfDoc(
   const wordsMaxW = Math.max(8, particularsW - 8 - totalLabelW - wordsGap);
   const words = doc.splitTextToSize(model.totalInWords, wordsMaxW) as string[];
   // Total row (with amount in words) and signature must fit below the last row.
-  const stampFooter = stamps?.seal || stamps?.qr ? STAMP_MAX_MM + 4 : 0;
+  const stampMaxMm = Math.max(
+    stamps?.seal ? SEAL_MAX_MM : 0,
+    stamps?.qr ? QR_MAX_MM : 0,
+  );
+  const stampFooter = stampMaxMm > 0 ? stampMaxMm + 4 : 0;
   const footerH = 26 + stampFooter + (words.length - 1) * lineStep;
 
   const drawTableHeader = (continued: boolean) => {

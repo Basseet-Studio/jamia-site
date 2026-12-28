@@ -387,7 +387,7 @@ describe("payment receipts covering several months", () => {
       undefined,
       undefined,
       {
-        seal: { dataUrl: png, widthMm: 18, heightMm: 18 },
+        seal: { dataUrl: png, widthMm: 22.5, heightMm: 22.5 },
         qr: { dataUrl: png, widthMm: 18, heightMm: 18 },
       },
     );

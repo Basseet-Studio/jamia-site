@@ -24,8 +24,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ? [
         { href: "/dashboard", labelKey: "nav.dashboard" },
         { href: "/households", labelKey: "nav.households" },
-        { href: "/death-registry", labelKey: "nav.deathRegistry" },
-        { href: "/birth-registry", labelKey: "nav.birthRegistry" },
         { href: "/contributions", labelKey: "nav.contributions" },
         { href: "/expenses", labelKey: "nav.expenses" },
         { href: "/recurring", labelKey: "nav.recurring" },
@@ -69,7 +67,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <nav className="flex shrink-0 flex-nowrap items-center gap-2">
             {navItems.map((it) => {
               const active =
-                pathname === it.href || pathname?.startsWith(it.href + "/");
+                pathname === it.href ||
+                pathname?.startsWith(it.href + "/") ||
+                (it.href === "/households" &&
+                  (pathname?.startsWith("/death-registry") ||
+                    pathname?.startsWith("/birth-registry")));
               return (
                 <Link
                   key={it.href}

@@ -422,6 +422,7 @@
     "delete": "Delete"
   },
   "registry": {
+    "backToMembers": "അംഗങ്ങളിലേക്ക് മടങ്ങുക",
     "deathHeading": "മരണ രജിസ്റ്റർ",
     "birthHeading": "ജനന രജിസ്റ്റർ",
     "search": "രജിസ്റ്റർ തിരയുക…",

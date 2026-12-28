@@ -59,18 +59,32 @@ function toBirth(id: string, data: Record<string, unknown>): BirthRecord {
 
 export function subscribeDeathRecords(
   callback: (rows: DeathRecord[]) => void,
+  onError?: (error: Error) => void,
 ): Unsubscribe {
-  return onSnapshot(collection(getDb(), "deathRecords"), (snap) => {
-    callback(snap.docs.map((d) => toDeath(d.id, d.data())));
-  });
+  return onSnapshot(
+    collection(getDb(), "deathRecords"),
+    (snap) => {
+      callback(snap.docs.map((d) => toDeath(d.id, d.data())));
+    },
+    (error) => {
+      onError?.(error);
+    },
+  );
 }
 
 export function subscribeBirthRecords(
   callback: (rows: BirthRecord[]) => void,
+  onError?: (error: Error) => void,
 ): Unsubscribe {
-  return onSnapshot(collection(getDb(), "birthRecords"), (snap) => {
-    callback(snap.docs.map((d) => toBirth(d.id, d.data())));
-  });
+  return onSnapshot(
+    collection(getDb(), "birthRecords"),
+    (snap) => {
+      callback(snap.docs.map((d) => toBirth(d.id, d.data())));
+    },
+    (error) => {
+      onError?.(error);
+    },
+  );
 }
 
 export async function listDeathRecords(): Promise<DeathRecord[]> {

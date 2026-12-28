@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -89,13 +90,17 @@ export function RegistryScreen({ kind }: { kind: RegistryKind }) {
   const [birthForm, setBirthForm] = useState<BirthForm>(emptyBirth);
   const [people, setPeople] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [housePrompt, setHousePrompt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => subscribeHouseholds(setHouseholds), []);
   useEffect(() => {
-    if (kind === "death") return subscribeDeathRecords(setDeaths);
-    return subscribeBirthRecords(setBirths);
+    setLoadError(null);
+    if (kind === "death") {
+      return subscribeDeathRecords(setDeaths, (e) => setLoadError(e.message));
+    }
+    return subscribeBirthRecords(setBirths, (e) => setLoadError(e.message));
   }, [kind]);
 
   const houseQuery = kind === "death" ? deathForm.houseQuery : birthForm.houseQuery;
@@ -308,9 +313,14 @@ export function RegistryScreen({ kind }: { kind: RegistryKind }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">
-          {kind === "death" ? t("registry.deathHeading") : t("registry.birthHeading")}
-        </h1>
+        <div className="space-y-2">
+          <Button asChild variant="ghost" size="sm" className="-ml-2">
+            <Link href="/households">{t("registry.backToMembers")}</Link>
+          </Button>
+          <h1 className="text-2xl font-semibold">
+            {kind === "death" ? t("registry.deathHeading") : t("registry.birthHeading")}
+          </h1>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input
             type="search"
@@ -324,6 +334,10 @@ export function RegistryScreen({ kind }: { kind: RegistryKind }) {
           </Button>
         </div>
       </div>
+
+      {loadError ? (
+        <p className="text-sm text-destructive">{loadError}</p>
+      ) : null}
 
       <Table>
         <TableHeader>

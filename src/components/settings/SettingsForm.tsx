@@ -332,7 +332,11 @@ function ReceiptBrandingField({
         <img
           src={previewUrl}
           alt={label}
-          className="h-32 w-32 rounded border bg-muted object-contain p-1"
+          className={
+            asset === "seal"
+              ? "h-40 w-40 rounded border bg-muted object-contain p-1"
+              : "h-32 w-32 rounded border bg-muted object-contain p-1"
+          }
         />
       ) : null}
       <div className="flex flex-wrap items-center gap-2">

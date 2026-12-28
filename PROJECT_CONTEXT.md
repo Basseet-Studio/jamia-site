@@ -9,6 +9,7 @@ A snapshot of the entire repo: what it is, what it runs on, how it's laid out, a
 A **single-admin web dashboard** for tracking monthly family contributions, expenses, and an all-time "money on hand" balance for the **Veeramangalam Juma Masjid**.
 
 - Auth-gated: Google sign-in + an `admins` allow-list
+- **Agent rule:** never browser-test this site. Google auth cannot be completed by the agent. Do not open Cursor browser / Playwright UI against localhost or production to verify work.
 - Hierarchy: **Household → Family → Member** (members are per-family, not per-household)
 - Money on hand is a running total stored on `settings/global`, updated atomically
 - Three tracked feature specs (`specs/001…003`); the dashboard is the latest iteration

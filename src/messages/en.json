@@ -422,6 +422,7 @@
     "next": "Next month"
   },
   "registry": {
+    "backToMembers": "Back to Members",
     "deathHeading": "Death registry",
     "birthHeading": "Birth registry",
     "search": "Search registry…",

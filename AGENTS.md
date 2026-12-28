@@ -27,4 +27,12 @@ at specs/005-desktop-offline-port/plan.md
   `/Users/mohamedelobaid/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/u55014904/files/grok-bot/agents/jamia-site/FULL_CONTEXT.md`
 
 Always `cd` into `/Volumes/abdelhag/baseet/jamia/jamia-site` before npm / firebase / playwright.
+
+## Never browser-test this site
+
+Do **not** open, navigate, click, screenshot, or otherwise test jamia-site in a browser. Auth is Google sign-in. The agent cannot log in. Browser checks will fail on the sign-in page.
+
+Do not start Cursor browser, Playwright UI, or any localhost/live-site click-through to verify UI work.
+
+If the user did not explicitly ask to run tests, do not run unit tests, typecheck, lint, or e2e either.
 <!-- END JAMIA SITE LOCATION + FULL CONTEXT -->
