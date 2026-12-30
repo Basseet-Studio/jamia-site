@@ -27,6 +27,8 @@
     "households": "Members",
     "deathRegistry": "Death registry",
     "birthRegistry": "Birth registry",
+    "registries": "Registries",
+    "marriageRegistry": "Marriage registry",
     "contributions": "Sambhaavana",
     "expenses": "Chelavakal",
     "recurring": "Recurring",
@@ -442,6 +444,19 @@
     "dialogHelp": "House Name is the top-level Member. Name is the person. Other fields are typed by hand.",
     "unknownHouse": "No member named \"{name}\" exists. Fix the spelling, pick a member from the list, or create the member in the system.",
     "fixSpelling": "Fix spelling",
-    "createMember": "Create member"
+    "createMember": "Create member",
+    "exportAll": "Export full list",
+    "exporting": "Exporting…",
+    "marriageHeading": "Marriage registry",
+    "marriageDialogHelp": "Groom and bride names and the date are required. Link the groom's house if it is a member house.",
+    "groomName": "Groom",
+    "groomParentName": "Groom's father / guardian",
+    "brideName": "Bride",
+    "brideParentName": "Bride's father / guardian",
+    "brideHouseName": "Bride's house",
+    "dateOfMarriage": "Date of marriage",
+    "placeOfMarriage": "Place of marriage",
+    "mahr": "Mahr",
+    "note": "Note"
   }
 }
