@@ -215,6 +215,25 @@ export interface BirthRecord {
   updatedBy: string | null;
 }
 
+export interface MarriageRecord {
+  id: string;
+  householdId: string | null;
+  houseName: string;
+  groomName: string;
+  groomParentName: string;
+  brideName: string;
+  brideParentName: string;
+  brideHouseName: string;
+  dateOfMarriage: string;
+  placeOfMarriage: string;
+  mahr: string;
+  note: string;
+  createdAt: Timestamp;
+  createdBy: string;
+  updatedAt: Timestamp | null;
+  updatedBy: string | null;
+}
+
 export interface FamilyMemberHistory {
   id: string;
   householdId: string;

@@ -13,10 +13,12 @@ import { getDb } from "@/lib/firebase/client";
 import {
   birthRecordInputSchema,
   deathRecordInputSchema,
+  marriageRecordInputSchema,
   type BirthRecordInput,
   type DeathRecordInput,
+  type MarriageRecordInput,
 } from "@/lib/schemas/registry";
-import type { BirthRecord, DeathRecord } from "@/lib/types";
+import type { BirthRecord, DeathRecord, MarriageRecord } from "@/lib/types";
 
 function toDeath(id: string, data: Record<string, unknown>): DeathRecord {
   return {
@@ -159,4 +161,82 @@ export async function deleteDeathRecord(id: string): Promise<void> {
 
 export async function deleteBirthRecord(id: string): Promise<void> {
   await deleteDoc(doc(getDb(), "birthRecords", id));
+}
+
+// ---- marriage registry ----
+
+function toMarriage(id: string, data: Record<string, unknown>): MarriageRecord {
+  return {
+    id,
+    householdId:
+      typeof data.householdId === "string" && data.householdId
+        ? data.householdId
+        : null,
+    houseName: String(data.houseName ?? ""),
+    groomName: String(data.groomName ?? ""),
+    groomParentName: String(data.groomParentName ?? ""),
+    brideName: String(data.brideName ?? ""),
+    brideParentName: String(data.brideParentName ?? ""),
+    brideHouseName: String(data.brideHouseName ?? ""),
+    dateOfMarriage: String(data.dateOfMarriage ?? ""),
+    placeOfMarriage: String(data.placeOfMarriage ?? ""),
+    mahr: String(data.mahr ?? ""),
+    note: String(data.note ?? ""),
+    createdAt: data.createdAt as MarriageRecord["createdAt"],
+    createdBy: String(data.createdBy ?? ""),
+    updatedAt: (data.updatedAt as MarriageRecord["updatedAt"]) ?? null,
+    updatedBy: (data.updatedBy as MarriageRecord["updatedBy"]) ?? null,
+  };
+}
+
+export function subscribeMarriageRecords(
+  callback: (rows: MarriageRecord[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(getDb(), "marriageRecords"),
+    (snap) => {
+      callback(snap.docs.map((d) => toMarriage(d.id, d.data())));
+    },
+    (error) => {
+      onError?.(error);
+    },
+  );
+}
+
+export async function listMarriageRecords(): Promise<MarriageRecord[]> {
+  const snap = await getDocs(collection(getDb(), "marriageRecords"));
+  return snap.docs.map((d) => toMarriage(d.id, d.data()));
+}
+
+export async function createMarriageRecord(
+  uid: string,
+  input: MarriageRecordInput,
+): Promise<string> {
+  const parsed = marriageRecordInputSchema.parse(input);
+  const ref = await addDoc(collection(getDb(), "marriageRecords"), {
+    ...parsed,
+    createdAt: serverTimestamp(),
+    createdBy: uid,
+    updatedAt: null,
+    updatedBy: null,
+  });
+  return ref.id;
+}
+
+export async function updateMarriageRecord(
+  uid: string,
+  id: string,
+  input: MarriageRecordInput,
+): Promise<void> {
+  const parsed = marriageRecordInputSchema.parse(input);
+  await updateDoc(doc(getDb(), "marriageRecords", id), {
+    ...parsed,
+    updatedAt: serverTimestamp(),
+    updatedBy: uid,
+  });
+}
+
+export async function deleteMarriageRecord(id: string): Promise<void> {
+  await deleteDoc(doc(getDb(), "marriageRecords", id));
 }

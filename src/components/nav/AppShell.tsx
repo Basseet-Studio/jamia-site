@@ -28,30 +28,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: "/expenses", labelKey: "nav.expenses" },
         { href: "/recurring", labelKey: "nav.recurring" },
         { href: "/calendar", labelKey: "nav.calendar" },
+        { href: "/death-registry", labelKey: "nav.registries" },
         { href: "/settings", labelKey: "nav.settings" },
         { href: "/debug", labelKey: "nav.debug" },
       ]
     : [{ href: "/households", labelKey: "nav.households" }];
 
-  // Block deep-links to settings/debug for clerks.
+  const onRegistry =
+    (pathname?.startsWith("/death-registry") ||
+      pathname?.startsWith("/birth-registry") ||
+      pathname?.startsWith("/marriage-registry")) ??
+    false;
+
+  // Block deep-links to settings/debug/registries for clerks.
   useEffect(() => {
     if (isFullAdmin) return;
     if (
       pathname?.startsWith("/settings") ||
       pathname?.startsWith("/debug") ||
-      pathname?.startsWith("/death-registry") ||
-      pathname?.startsWith("/birth-registry")
+      onRegistry
     ) {
       router.replace("/households");
     }
-  }, [isFullAdmin, pathname, router]);
+  }, [isFullAdmin, pathname, router, onRegistry]);
 
   // Household detail family rows need more horizontal room for action buttons.
-  const wideContent =
-    (pathname?.startsWith("/households") ||
-      pathname?.startsWith("/death-registry") ||
-      pathname?.startsWith("/birth-registry")) ??
-    false;
+  const wideContent = (pathname?.startsWith("/households") ?? false) || onRegistry;
   const contentMaxWidth = wideContent ? "max-w-screen-2xl" : "max-w-6xl";
 
   return (
@@ -67,11 +69,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <nav className="flex shrink-0 flex-nowrap items-center gap-2">
             {navItems.map((it) => {
               const active =
-                pathname === it.href ||
-                pathname?.startsWith(it.href + "/") ||
-                (it.href === "/households" &&
-                  (pathname?.startsWith("/death-registry") ||
-                    pathname?.startsWith("/birth-registry")));
+                it.labelKey === "nav.registries"
+                  ? onRegistry
+                  : pathname === it.href ||
+                    pathname?.startsWith(it.href + "/");
               return (
                 <Link
                   key={it.href}

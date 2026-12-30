@@ -15,7 +15,7 @@ export const RECEIPT_ADDRESS =
 
 /** Centered under the address. Malayalam names already used in the app, plus രസീത്. */
 export const RECEIPT_LABEL_CONTRIBUTION = "സംഭാവന രസീത്";
-export const RECEIPT_LABEL_PAYMENT = "വരിസംഖ്യ രസീത്";
+export const RECEIPT_LABEL_PAYMENT = "രസീത്";
 export const RECEIPT_LABEL_EXPENSE = "ചെലവ് രസീത്";
 
 /** Printed on every slip, whatever Settings currently stores. */

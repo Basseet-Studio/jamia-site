@@ -451,6 +451,24 @@ service cloud.firestore {
         && request.resource.data.placeOfBirth is string;
     }
 
+    function validMarriageRecord() {
+      return validRegistryHouse()
+        && request.resource.data.houseName is string
+        && request.resource.data.groomName is string
+        && request.resource.data.groomName.size() > 0
+        && request.resource.data.groomName.size() <= 80
+        && request.resource.data.groomParentName is string
+        && request.resource.data.brideName is string
+        && request.resource.data.brideName.size() > 0
+        && request.resource.data.brideName.size() <= 80
+        && request.resource.data.brideParentName is string
+        && request.resource.data.brideHouseName is string
+        && request.resource.data.dateOfMarriage is string
+        && request.resource.data.placeOfMarriage is string
+        && request.resource.data.mahr is string
+        && request.resource.data.note is string;
+    }
+
     match /deathRecords/{recordId} {
       allow read: if isAdmin();
       allow create: if isFullAdmin()
@@ -474,6 +492,21 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if isFullAdmin()
         && validBirthRecord()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if canDeleteData();
+    }
+
+    match /marriageRecords/{recordId} {
+      allow read: if isAdmin();
+      allow create: if isFullAdmin()
+        && validMarriageRecord()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isFullAdmin()
+        && validMarriageRecord()
         && request.resource.data.createdBy == resource.data.createdBy
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedBy == request.auth.uid

@@ -153,6 +153,27 @@ export function subscribeAdmins(
   });
 }
 
+/**
+ * uid → display name for every staff doc. Read-only; used to show who
+ * recorded a payment instead of the raw uid. Errors leave the map empty.
+ */
+export function subscribeStaffNames(
+  callback: (names: Record<string, string>) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(getDb(), STAFF_COLLECTION),
+    (snap) => {
+      const names: Record<string, string> = {};
+      for (const d of snap.docs) {
+        const a = toAdmin(d.id, d.data());
+        if (a) names[a.uid] = a.displayName || a.email || a.uid;
+      }
+      callback(names);
+    },
+    () => callback({}),
+  );
+}
+
 /** True when both staff and legacy admins collections are empty. */
 export async function isAdminsCollectionEmpty(): Promise<boolean> {
   const db = getDb();

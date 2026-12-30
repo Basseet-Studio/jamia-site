@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { subscribeStaffNames } from "@/lib/services/admins";
 import type { Payment, Family } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils/currency";
 import { useMoneyOnHand } from "@/lib/hooks/useMoneyOnHand";
@@ -57,6 +58,9 @@ export function PaymentHistoryTable({
   const cur = moh.currency || t("common.dash");
   const dash = t("common.dash");
   const pool = allPayments ?? payments;
+  const [staffNames, setStaffNames] = useState<Record<string, string>>({});
+
+  useEffect(() => subscribeStaffNames(setStaffNames), []);
 
   const sorted = useMemo(
     () =>
@@ -133,7 +137,9 @@ export function PaymentHistoryTable({
                   {p.note || dash}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">
-                  {p.recordedBy || dash}
+                  {p.recordedBy
+                    ? (staffNames[p.recordedBy] ?? p.recordedBy)
+                    : dash}
                 </TableCell>
                 <TableCell className="text-sm tabular-nums">
                   {recordedAt ? format(recordedAt, "yyyy-MM-dd HH:mm") : dash}

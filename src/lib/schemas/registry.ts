@@ -28,5 +28,20 @@ export const birthRecordInputSchema = z.object({
   placeOfBirth: optionalText,
 });
 
+export const marriageRecordInputSchema = z.object({
+  householdId: z.string().min(1).nullable(),
+  houseName,
+  groomName: personName,
+  groomParentName: optionalText,
+  brideName: personName,
+  brideParentName: optionalText,
+  brideHouseName: optionalText,
+  dateOfMarriage: isoDate,
+  placeOfMarriage: optionalText,
+  mahr: optionalText,
+  note: z.string().trim().max(280),
+});
+
 export type DeathRecordInput = z.infer<typeof deathRecordInputSchema>;
 export type BirthRecordInput = z.infer<typeof birthRecordInputSchema>;
+export type MarriageRecordInput = z.infer<typeof marriageRecordInputSchema>;

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +21,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { usePermissions } from "@/lib/hooks/usePermissions";
+import { RegistryTabs } from "@/components/registries/RegistryTabs";
+import { exportRegistryXlsx } from "@/lib/services/registryExport";
 import { useT } from "@/lib/i18n";
 import { subscribeHouseholds, createHousehold } from "@/lib/services/households";
 import { listFamilies } from "@/lib/services/families";
@@ -93,6 +95,61 @@ export function RegistryScreen({ kind }: { kind: RegistryKind }) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [housePrompt, setHousePrompt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { canExport } = usePermissions();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function onExport() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      if (kind === "death") {
+        const all = deaths.slice().sort((a, b) => a.name.localeCompare(b.name));
+        await exportRegistryXlsx(
+          "death",
+          [
+            t("registry.name"),
+            t("registry.houseName"),
+            t("registry.parentName"),
+            t("registry.age"),
+            t("registry.dateOfDeath"),
+            t("registry.placeOfDeath"),
+          ],
+          all.map((r) => [
+            r.name,
+            r.houseName,
+            r.parentName,
+            r.age,
+            r.dateOfDeath,
+            r.placeOfDeath,
+          ]),
+        );
+      } else {
+        const all = births.slice().sort((a, b) => a.name.localeCompare(b.name));
+        await exportRegistryXlsx(
+          "birth",
+          [
+            t("registry.name"),
+            t("registry.houseName"),
+            t("registry.parentName"),
+            t("registry.dateOfBirth"),
+            t("registry.placeOfBirth"),
+          ],
+          all.map((r) => [
+            r.name,
+            r.houseName,
+            r.parentName,
+            r.dateOfBirth,
+            r.placeOfBirth,
+          ]),
+        );
+      }
+    } catch (e) {
+      setExportError((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => subscribeHouseholds(setHouseholds), []);
   useEffect(() => {
@@ -312,11 +369,9 @@ export function RegistryScreen({ kind }: { kind: RegistryKind }) {
 
   return (
     <div className="space-y-6">
+      <RegistryTabs />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-2">
-          <Button asChild variant="ghost" size="sm" className="-ml-2">
-            <Link href="/households">{t("registry.backToMembers")}</Link>
-          </Button>
           <h1 className="text-2xl font-semibold">
             {kind === "death" ? t("registry.deathHeading") : t("registry.birthHeading")}
           </h1>
@@ -329,12 +384,25 @@ export function RegistryScreen({ kind }: { kind: RegistryKind }) {
             placeholder={t("registry.search")}
             className="w-[200px]"
           />
+          {canExport ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={exporting}
+              onClick={() => void onExport()}
+            >
+              {exporting ? t("registry.exporting") : t("registry.exportAll")}
+            </Button>
+          ) : null}
           <Button type="button" onClick={openCreate}>
             {t("registry.addRow")}
           </Button>
         </div>
       </div>
 
+      {exportError ? (
+        <p className="text-sm text-destructive">{exportError}</p>
+      ) : null}
       {loadError ? (
         <p className="text-sm text-destructive">{loadError}</p>
       ) : null}

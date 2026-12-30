@@ -213,6 +213,35 @@ function loadImageSize(
   });
 }
 
+/**
+ * Redraw the uploaded PNG on a canvas and export it again. jsPDF's PNG
+ * decoder does not handle every PNG variant (16-bit, interlaced, palette
+ * with alpha); the canvas always produces a plain 8-bit RGBA PNG.
+ */
+function normalizePng(
+  dataUrl: string,
+  width: number,
+  height: number,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, width);
+      canvas.height = Math.max(1, height);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        reject(new Error("Canvas unavailable"));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = () => reject(new Error("Could not load image"));
+    img.src = dataUrl;
+  });
+}
+
 async function loadStampImage(
   path: string | null | undefined,
   label: string,
@@ -220,8 +249,9 @@ async function loadStampImage(
   if (!path || typeof document === "undefined") return undefined;
   try {
     const blob = await fetchReceiptFileBlob(path);
-    const dataUrl = await blobToDataUrl(blob);
-    const size = await loadImageSize(dataUrl);
+    const rawUrl = await blobToDataUrl(blob);
+    const size = await loadImageSize(rawUrl);
+    const dataUrl = await normalizePng(rawUrl, size.width, size.height);
     return {
       dataUrl,
       widthMm: Math.max(1, size.width * PX_TO_MM),

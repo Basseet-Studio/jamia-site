@@ -449,30 +449,26 @@ export function buildReceiptPdfDoc(
   doc.setLineWidth(0.35);
   doc.rect(left, top, innerW, bottom - top);
 
-  const drawStamps = () => {
+  // Seal is centred in the left (Particulars) column, QR in the right
+  // (Amount) column, both vertically centred in the space under the table.
+  const colXForStamps = left + particularsW;
+  const drawStamps = (regionTop: number) => {
     if (!stamps?.seal && !stamps?.qr) return;
-    if (stamps.seal) {
-      const { w, h } = fitStamp(stamps.seal, SEAL_MAX_MM);
-      doc.addImage(
-        stamps.seal.dataUrl,
-        "PNG",
-        left + 3,
-        bottom - 3 - h,
-        w,
-        h,
-      );
-    }
-    if (stamps.qr) {
-      const { w, h } = fitStamp(stamps.qr, QR_MAX_MM);
-      doc.addImage(
-        stamps.qr.dataUrl,
-        "PNG",
-        right - 3 - w,
-        bottom - 3 - h,
-        w,
-        h,
-      );
-    }
+    const regionBottom = bottom - 2;
+    const place = (
+      stamp: ReceiptStampImage,
+      maxMm: number,
+      colLeft: number,
+      colRight: number,
+    ) => {
+      const { w, h } = fitStamp(stamp, maxMm);
+      const x = colLeft + (colRight - colLeft - w) / 2;
+      const avail = regionBottom - regionTop;
+      const yTop = avail > h ? regionTop + (avail - h) / 2 : regionBottom - h;
+      doc.addImage(stamp.dataUrl, "PNG", x, yTop, w, h);
+    };
+    if (stamps.seal) place(stamps.seal, SEAL_MAX_MM, left, colXForStamps);
+    if (stamps.qr) place(stamps.qr, QR_MAX_MM, colXForStamps, right);
   };
 
   let y = top + 4;
@@ -554,7 +550,7 @@ export function buildReceiptPdfDoc(
     const rowH = rowStep + (wrapped.length - 1) * lineStep;
     if (y + rowH + 4 > bottom - footerH) {
       doc.line(colX, bodyTop, colX, bottom);
-      drawStamps();
+      drawStamps(y + 2);
       doc.addPage("a5", "landscape");
       doc.setLineWidth(0.35);
       doc.rect(left, top, innerW, bottom - top);
@@ -588,8 +584,9 @@ export function buildReceiptPdfDoc(
   doc.setFontSize(9);
   doc.text("Signature", left + 4, y);
   y += 8;
-  doc.line(left + 4, y, left + 70, y);
-  drawStamps();
+  // Shorter line so it clears the centred seal.
+  doc.line(left + 4, y, left + 56, y);
+  drawStamps(tableBottom + 2);
 
   const fileName = receiptFileName(model);
   logReceiptPdf("build_done", "ok", { fileName, finalY: y, serial: model.serial });

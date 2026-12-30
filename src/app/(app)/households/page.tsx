@@ -21,8 +21,6 @@ import { FullReportButton } from "@/components/excel/FullReportButton";
 import { PerScreenExportButton } from "@/components/excel/PerScreenExportButton";
 import { fetchHouseholdExportData } from "@/lib/services/excelExportClient";
 import { usePermissions } from "@/lib/hooks/usePermissions";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
 
 export default function HouseholdsPage() {
   const t = useT();
@@ -59,16 +57,6 @@ export default function HouseholdsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-2">
           <h1 className="text-2xl font-semibold">{t("households.heading")}</h1>
-          {isFullAdmin ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline" size="sm">
-                <Link href="/death-registry">{t("nav.deathRegistry")}</Link>
-              </Button>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/birth-registry">{t("nav.birthRegistry")}</Link>
-              </Button>
-            </div>
-          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input

@@ -230,51 +230,61 @@ function ReceiptBrandingField({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recoveredRef = useRef(false);
+  // The object URL currently shown. Revoked only when replaced or on unmount,
+  // so the preview never points at a revoked URL.
+  const ownedUrlRef = useRef<string | null>(null);
+
+  function showPreview(url: string | null) {
+    const prev = ownedUrlRef.current;
+    ownedUrlRef.current = url;
+    setPreviewUrl(url);
+    if (prev && prev !== url) URL.revokeObjectURL(prev);
+  }
 
   useEffect(() => {
-    let revoked: string | null = null;
+    return () => {
+      if (ownedUrlRef.current) URL.revokeObjectURL(ownedUrlRef.current);
+      ownedUrlRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     if (!path) {
-      setPreviewUrl(null);
       if (!uid || recoveredRef.current) return;
       recoveredRef.current = true;
       const fallback = buildReceiptBrandingPath(asset);
       void fetchReceiptFileBlob(fallback)
         .then(async (blob) => {
           if (cancelled) return;
-          const url = URL.createObjectURL(blob);
-          revoked = url;
-          setPreviewUrl(url);
+          showPreview(URL.createObjectURL(blob));
           await updateSettings(uid, {
             [asset === "seal" ? "receiptSealPath" : "receiptQrPath"]: fallback,
           });
         })
         .catch(() => {
-          if (!cancelled) setPreviewUrl(null);
+          // No stored PNG — nothing to preview.
         });
       return () => {
         cancelled = true;
-        if (revoked) URL.revokeObjectURL(revoked);
       };
     }
     void fetchReceiptFileBlob(path)
       .then((blob) => {
         if (cancelled) return;
-        const url = URL.createObjectURL(blob);
-        revoked = url;
-        setPreviewUrl(url);
+        showPreview(URL.createObjectURL(blob));
         setError(null);
       })
       .catch((e) => {
         if (!cancelled) {
-          setPreviewUrl(null);
+          showPreview(null);
           setError((e as Error).message);
         }
       });
     return () => {
       cancelled = true;
-      if (revoked) URL.revokeObjectURL(revoked);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, asset, uid]);
 
   async function onPick(file: File | null) {
@@ -286,7 +296,11 @@ function ReceiptBrandingField({
       setError((e as Error).message);
       return;
     }
+    const previous = ownedUrlRef.current;
     const localUrl = URL.createObjectURL(file);
+    // Show the picked file now; it stays as the preview after upload because
+    // the stored path (receipts/branding/<asset>.png) does not change.
+    ownedUrlRef.current = localUrl;
     setPreviewUrl(localUrl);
     setBusy(true);
     try {
@@ -294,10 +308,13 @@ function ReceiptBrandingField({
       await updateSettings(uid, {
         [asset === "seal" ? "receiptSealPath" : "receiptQrPath"]: nextPath,
       });
+      if (previous && previous !== localUrl) URL.revokeObjectURL(previous);
     } catch (e) {
       setError((e as Error).message);
-    } finally {
+      ownedUrlRef.current = previous;
+      setPreviewUrl(previous);
       URL.revokeObjectURL(localUrl);
+    } finally {
       setBusy(false);
       if (inputRef.current) inputRef.current.value = "";
     }
@@ -313,7 +330,7 @@ function ReceiptBrandingField({
         [asset === "seal" ? "receiptSealPath" : "receiptQrPath"]: null,
       });
       await deleteReceiptAttachment(storedPath).catch(() => undefined);
-      setPreviewUrl(null);
+      showPreview(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -328,16 +345,20 @@ function ReceiptBrandingField({
         {t("settings.receiptBrandingHelper")}
       </p>
       {previewUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={previewUrl}
-          alt={label}
+        <div
           className={
             asset === "seal"
-              ? "h-40 w-40 rounded border bg-muted object-contain p-1"
-              : "h-32 w-32 rounded border bg-muted object-contain p-1"
+              ? "flex h-40 w-40 items-center justify-center rounded border bg-white p-2"
+              : "flex h-32 w-32 items-center justify-center rounded border bg-white p-2"
           }
-        />
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={previewUrl}
+            alt={label}
+            className="max-h-full max-w-full object-contain"
+          />
+        </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <input

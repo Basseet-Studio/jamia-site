@@ -77,7 +77,7 @@ export function MonthSummaryBar({ month }: { month: string }) {
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
         ) : (
           <>
-            <dl className="grid grid-cols-3 gap-4 text-sm">
+            <dl className="space-y-2 text-sm">
               <Stat
                 label={t("summary.added")}
                 value={formatCurrency(m.totalAdded, cur)}
@@ -106,9 +106,11 @@ export function MonthSummaryBar({ month }: { month: string }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 text-lg font-semibold tabular-nums">{value}</dd>
+    <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <dt className="shrink-0 text-xs text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 truncate text-right text-base font-semibold tabular-nums">
+        {value}
+      </dd>
     </div>
   );
 }
